@@ -127,6 +127,11 @@ params = {"appid": appid, "cursor": cursor, "num_per_page": 100,
   - tests: `python -m unittest discover -s tests -v`
   - crawl (resumable, plan §3): `python -m radar.crawl all --last 2026-12-11`; data goes to `$RADAR_DATA`, the Drive folder in Colab, or `./data`.
   - raw → bronze → silver: `python -m radar.clean` (needs the team salt in `$STEAM_SALT` or `salt.txt` next to the data folder; never a new one).
+- **Run order in Colab** (each notebook reads what the previous ones saved in Drive):
+  1. `01_ingest` (crawl; resumable) → `02_clean` (bronze and silver; the three of us must see the same salt fingerprint) → `03_explore`.
+  2. After `labels/incidents.csv` is frozen: `04_detector` → the "deep samples" cells of `01_ingest` → `02_clean` again (adds `silver/deep_reviews`).
+  3. `05_labels` and `06_rag` on a **T4 GPU** runtime (Ollama in the VM) → `07_vote` → `08_privacy` (topic counts need `05_labels`).
+  4. `deliverable2.ipynb` reads the saved outputs.
 
 ## 7. Course material (`resources/`, not in git)
 
