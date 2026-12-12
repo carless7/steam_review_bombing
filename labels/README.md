@@ -13,10 +13,15 @@ Files here hold identifiers and labels only: never review text, never author fie
 | `topic_type` | `off_topic` (about something outside the game) or `on_topic` (about the game) |
 | `cause` | A few words: `PSN account requirement`, `performance at launch`... |
 | `launch` | `true` if it starts within 28 days of the game's first review (evaluated apart, D4) |
-| `source_url` | Required: news article or Valve notice that dates the incident |
+| `source_type` | `news` (dated by a news source), `valve` (a Valve-flagged period from `valve_periods.csv`) or `both` |
+| `source_url` | Required: news article that dates the incident; for `valve`, "valve-flag" (our filter comparison, `valve_periods.csv`) |
 | `notes` | Optional |
 
-Candidates to check (plan D3, section 4): Helldivers 2 PSN (May 2024), Overwatch 2 Steam launch (Aug 2023), Cities: Skylines II launch (Oct 2023), Cyberpunk 2077 launch (Dec 2020), No Man's Sky launch (Aug 2016), the Cities: Skylines II bursts of Sep and Nov 2026, the days Valve removed for Cyberpunk 2077 and Cities: Skylines II (from the `weekly_valve` crawl), Borderlands 2 (Apr 2019, Borderlands 3 Epic exclusivity), Firewatch (Sep 2017, DMCA against PewDiePie), Total War: Rome II (Sep 2018), GTA V (Jun 2017, OpenIV), Metro 2033 Redux (Jan 2019, Metro Exodus Epic exclusivity). A candidate enters the list only with a source.
+Candidates, with their sources and the inclusion rule: `incident_candidates.md` (news incidents of the six games, off-topic bombs of the extra games, on-topic collapses of other games) and `valve_periods.csv` (Valve-flagged periods found by the screen, plan D13).
+
+## `valve_periods.csv` (plan D13)
+
+Written by `python -m radar.crawl valve-screen` (in the data folder; copy it here): `appid, game, start_day, end_day, days_flagged, removed, removed_all_time`. Days with ≥ 10 reviews removed by Valve's filter, grouped when at most 2 unflagged days apart; periods with ≥ 100 removed reviews.
 
 ## `topics_hand.csv` (track B, plan section 5)
 

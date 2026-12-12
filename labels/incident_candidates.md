@@ -36,6 +36,25 @@ Not usable: the Cities: Skylines II "Beach Properties" DLC (25 Mar 2024) has its
 | gta5_openiv_2017 | Grand Theft Auto V Legacy (271590) | 2017-06-14/15 (OpenIV shutdown announced 14 Jun) ; ends ~23 Jun | cease-and-desist against the OpenIV modding tool | off_topic | no | kotaku.com/popular-gta-v-modding-tool-shuts-down-community-explod-1796112893 · gameinformer.com/b/news/archive/2017/06/23/take-two-shuts-down-popular-grand-theft-auto-modding-tool | verify the start day (14 or 15) |
 | metro_epic_2019 | Metro 2033 Redux (286690) and Metro: Last Light Redux (287390) | 2019-01-28 (Metro Exodus Epic exclusivity, Steam pre-orders halted that afternoon; maybe 29 Jan UTC) | Epic exclusivity of the sequel | off_topic | no (before 15 Mar 2019) | kotaku.com/after-epic-store-deal-steam-users-review-bomb-metro-ga-1832209151 · shacknews.com/article/109661 | verify the start day; one row per appid |
 
+## On-topic collapses in other games (plan D13)
+
+Second web research of 12 Dec, same rules: base-game page, wave starting more than 28 days after the Steam release, start day dated by a source. All are `on_topic`, `launch = false`. Windows crawled: 150 days before to 60 days after the start.
+
+| id | game (appid) | start (UTC) | cause | sources | status |
+|---|---|---|---|---|---|
+| tf2_bots_2024 | Team Fortress 2 (440) | 2024-06-03 (coordinated #FixTF2 day; a trickle from 26 May) | bots and cheaters on official servers | dexerto.com/gaming/team-fortress-2-review-bombed-on-steam-as-players-protest-valves-silence-2760284 · kotaku.com/tf2-team-fortress-bots-valve-fan-petition-fix-pc-fixtf2-1851519583 | confirmed |
+| apex_battlepass_2024 | Apex Legends (1172470) | 2024-07-08 (EA post that day) | battle pass split, no longer bought with Apex Coins | videogameschronicle.com/news/apex-legends-players-criticise-plans-to-shake-up-how-battle-passes-works · kotaku.com/apex-legends-steam-reviews-battle-pass-controversy-1851595270 | confirmed |
+| warthunder_economy_2023 | War Thunder (236390) | 2023-05-17 (update 16 May) | repair and research costs seen as pay-to-win | gameworldobserver.com/2023/05/24/war-thunder-review-bombing-monetization-economy-gaijin · pcgamesn.com/war-thunder/review-bombs | confirmed. Note: WePC reports Valve moved the reviews of 20–24 May to the off-topic tab although they were about the game: a case where Valve's flag and our definition disagree |
+| tekken8_season2_2025 | TEKKEN 8 (1778820) | 2025-04-01 (Season 2; maintenance from 31 Mar 21:30 UTC *(snippet)*) | Season 2 balance changes | pushsquare.com/news/2025/04/tekken-8-reveals-emergency-patches-as-player-backlash-spirals-out-of-control · gfinityesports.com (Season 2 backlash) | confirmed |
+| payday2_microtransactions_2015 | PAYDAY 2 (218620) | 2015-10-15 (Black Market update; GameSpot says 16 Oct) | paid drills after a promise of no microtransactions | gameinformer.com/b/news/archive/2015/10/15/payday-2-s-new-microtransactions-are-the-only-way-to-unlock-cosmetic-stat-boosting-items.aspx · pcgamesn.com/payday-2/payday-2-microtransactions-trigger-backlash-in-steams-criminal-community | confirmed (2015: no store-wide controls that year) |
+| fallout4_anniversary_2025 | Fallout 4 (377160) | 2025-11-10 (Anniversary Edition update) | update broke mods, crashes, corrupted saves; Creations bundle | pcgamesn.com/fallout-4/anniversary-edition-update-roadmap · gamingbolt.com/fallout-4-drops-to-mostly-negative-recent-reviews-on-steam-after-disastrous-anniversary-update | confirmed |
+
+Dropped, with the reason: Counter-Strike 2 (730, 27–28 Sep 2023) and Hunt: Showdown 1896 (594650, 15 Aug 2024) are relaunches on the same appid, so the history before belongs to another game (Hunt also had a server shutdown and a free weekend those days); Total War: WARHAMMER III (Aug 2023) has no source that dates the start; Destiny 2's waves were on DLC pages.
+
+## Valve-flagged periods (plan D13)
+
+Found by the crawler, not chosen by us: `python -m radar.crawl valve-screen` screens SteamSpy's top-100 lists, finds the days with ≥ 10 reviews removed by Valve's filter and writes `labels/valve_periods.csv` (periods with ≥ 100 removed reviews). Every period enters `incidents.csv` as `off_topic` with `source_type = valve` and the source "Valve off-topic flag (our filter comparison)". A period that overlaps a news incident of the same game is merged into it (`source_type = both`).
+
 Reference: Valve, *User Reviews Revisited* (15 Mar 2019), steamcommunity.com/games/593110/announcements/detail/1808664240333155775 — defines off-topic review activity (DRM and EULA complaints count as off-topic) and was not applied retroactively.
 
-Count if all confirmed: about 10 post-launch incidents in the six games plus 5–6 in the extra games (target ≥ 10), and 4 launch incidents evaluated apart (D4).
+Count if all confirmed: about 10 post-launch incidents in the six games, 5–6 off-topic in the extra games and 6 on-topic in other games (target ≥ 10), 4 launch incidents evaluated apart (D4), plus the Valve-flagged periods.

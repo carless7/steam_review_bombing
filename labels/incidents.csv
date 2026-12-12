@@ -1,1 +1,1 @@
-incident_id,appid,game,start_day,end_day,topic_type,cause,launch,source_url,notes
+incident_id,appid,game,start_day,end_day,topic_type,cause,launch,source_type,source_url,notes

@@ -32,6 +32,8 @@ Read this after the README. The proposal (sections 1–7 of `docs/proposal.ipynb
 | D11 | **Cut:** the players-online collector (5 days of data cannot answer research question 4; explained in 8.3) and the dashboard beyond notebook figures | Time | 12 Dec |
 | D12 | **Logistics:** tonight's crawl runs on Carles's laptop into `data/raw/` (gitignored), is uploaded to `MyDrive/BigData/data/raw/` on Sunday and then deleted locally; push to `origin/main` after each step; repo docs in English; **incident list frozen on Sun 13 Dec 20:00** (its git commit is the proof) | Raw pages hold SteamIDs: only our private Drive keeps them | 12 Dec |
 
+| D13 | **More incidents and controls** (decided 12 Dec, night, before any evaluation): (a) **Valve-flagged periods**: screen the games of SteamSpy's public top-100 lists (forever, owned, last two weeks) plus ours; a flagged day has ≥ 10 reviews removed by Valve's filter, flagged days with at most 2 unflagged days between them form a period, a period with ≥ 100 removed reviews is an incident (`off_topic`, `source_type = valve`), daily series from 120 days before to 30 days after; (b) **two store-wide controls**, Terraria and Stardew Valley, daily series Jul 2016 – Dec 2026; (c) **six on-topic collapses** of other games with sourced start days (`labels/incident_candidates.md`). The detector's baseline is the 28 *calendar* days before t (games crawled in windows have gaps). Recall is reported overall and by source (news / Valve) and topic type | With ~15 news incidents, mostly Helldivers 2, the recall interval is ~38 points wide; Valve's periods are ground truth we did not choose; the controls make the store-wide discount work every day (before 2020 only No Man's Sky had data); on-topic cases balance the on/off-topic evaluation. Probe of 12 Dec: 5 of 20 popular games have Valve-flagged periods | 13 Dec |
+
 Tracks (proposed, swap if you prefer): **A Carles** (data and detector), **B Matias** (text and LLMs), **C Oriol** (models and privacy).
 
 ## 3. Ingestion
@@ -42,6 +44,9 @@ Tracks (proposed, swap if you prefer): **A Carles** (data and detector), **B Mat
 | `daily` (extra) | Candidate games of D3, one window each | ≈ 1,400 | same |
 | `weekly_valve` | Six core games, every week, filter off and on back to back, `num_per_page=1` | ≈ 3,300 | `raw/weekly_valve/<appid>.jsonl` |
 | `valve-days` | Day by day, filter off and on, inside the weeks where Valve removed reviews | hundreds | `raw/daily_valve/<appid>.jsonl` |
+| `valve-screen` (D13) | SteamSpy top-100 games: removed reviews over the whole history, then windows halved down to the flagged days → `labels/valve_periods.csv` | ≈ 300 + ≈ 60 per period | `raw/valve_screen/` |
+| `valve-windows` (D13) | Daily series 120 days before to 30 after every Valve period, and the list of period days for the deep samples | ≈ 150 per period | `raw/daily/<appid>.jsonl` |
+| `controls` (D13) | Terraria and Stardew Valley, every day Jul 2016 – Dec 2026 | ≈ 7,600 | `raw/daily/<appid>.jsonl` |
 | `deep` | Up to 5 pages of negatives (`review_type=2`) from each of 4 six-hour windows. Phase 1 (night of 12–13 Dec): the dated incident candidates, `labels/deep_days_candidates.csv` (119 game-days, a superset of the list). Phase 2 (after the freeze and the first `04_detector` run): the first 7 days of every alert episode | ≤ 2,400 + phase 2 | `raw/deep/<appid>.jsonl` |
 
 - Every line of a raw file is one API response **as received**, plus the request and the fetch time. Files are append-only and resumable: a window already in the file is skipped.
@@ -55,7 +60,7 @@ Tracks (proposed, swap if you prefer): **A Carles** (data and detector), **B Mat
 **Series** per game and UTC day: `n_t`, `neg_t`, `share_t = neg_t / n_t`.
 
 **Primary detector** (robust z, session 1):
-1. Baseline = the 28 days before `t` (needs ≥ 21 days with data; otherwise the day is "cold start").
+1. Baseline = the 28 calendar days before `t` (needs ≥ 21 days with data; otherwise the day is "cold start"; D13).
 2. `y = log1p(neg)`. Day-of-week term: `w_d` = median of `y` over the baseline days with the weekday of `t` minus the median over all 28 days; residuals `r = y − w_dow`.
 3. `z_neg = 0.6745 · (r_t − median(r_base)) / max(MAD(r_base), 0.1)`.
 4. Alert if `z_neg > 3.5` **and** `share_t > median(share_base)` (not a positive-volume burst) **and** `neg_t ≥ 20`.
