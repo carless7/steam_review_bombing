@@ -1,0 +1,320 @@
+"""Causal review-bomb detector and its evaluation (docs/plan.md, section 4, pre-registered).
+
+Every day is compared only with the 28 days before it, so replaying the history day by day gives
+exactly what the detector would have said live. The constants of `PRIMARY` were fixed in the plan
+before any result was seen; the other configurations exist only for the sensitivity table.
+
+Primary rule for game g on day t (session 1, robust z / MAD):
+    y = log1p(negatives); weekday term w_d = median(y of the baseline days with weekday d)
+    - median(y of all baseline days); residual r = y - w_dow
+    z_neg = 0.6745 * (r_t - median(r_base)) / max(MAD(r_base), 0.1)
+    alert if z_neg > 3.5 and share_t > median(share_base) and negatives_t >= 20,
+    unless at least half of the other games with data that day (minimum 2) have z_tot > 3.5,
+    where z_tot is the same statistic on log1p(all reviews): a store-wide event (sale, awards).
+Cold start (fewer than 21 baseline days, e.g. launch): alert if share_t >= 0.5 and n_t >= 200.
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import asdict, dataclass, replace
+
+import numpy as np
+import pandas as pd
+
+
+@dataclass(frozen=True)
+class Config:
+    rule: str = "robust_z"          # "robust_z" (primary), "iqr" or "share" (variants)
+    threshold: float = 3.5          # robust z threshold (Iglewicz and Hoaglin)
+    window: int = 28                # baseline days before t
+    min_days: int = 21              # fewer baseline days than this = cold start
+    mad_floor: float = 0.1          # floor on the MAD of log1p counts (about ±10 %)
+    iqr_k: float = 1.5              # Tukey's fence for the "iqr" rule
+    share_mad_floor: float = 0.02   # floor on the MAD of the negative share ("share" rule)
+    min_neg: int = 20               # at least this many negative reviews on the day
+    weekday: bool = True            # day-of-week term
+    storewide: bool = True          # discount days when most other games jump at once
+    storewide_z: float = 3.5
+    storewide_frac: float = 0.5
+    storewide_min_controls: int = 2
+    cold_share: float = 0.5         # cold-start rule
+    cold_min_n: int = 200
+
+
+PRIMARY = Config()
+
+VARIANTS = {
+    "primary (robust z > 3.5)": PRIMARY,
+    "robust z > 2.5": replace(PRIMARY, threshold=2.5),
+    "robust z > 3": replace(PRIMARY, threshold=3.0),
+    "robust z > 4": replace(PRIMARY, threshold=4.0),
+    "robust z > 5": replace(PRIMARY, threshold=5.0),
+    "IQR rule (k = 1.5)": replace(PRIMARY, rule="iqr"),
+    "share-only rule": replace(PRIMARY, rule="share"),
+    "no day-of-week term": replace(PRIMARY, weekday=False),
+    "no store-wide discount": replace(PRIMARY, storewide=False),
+}
+
+
+# ---------------------------------------------------------------- causal statistics
+
+def _residuals(base: np.ndarray, bdow: np.ndarray, yt: float, dt: int, weekday: bool):
+    """Remove the day-of-week term estimated on the baseline only."""
+    if not weekday:
+        return base, yt
+    m = np.median(base)
+    w = np.zeros(7)
+    for k in np.unique(bdow):
+        w[k] = np.median(base[bdow == k]) - m
+    return base - w[bdow], yt - w[dt]
+
+
+def causal_stats(y: np.ndarray, dow: np.ndarray, cfg: Config) -> pd.DataFrame:
+    """For every day i, statistics of the residual of y[i] against y[i-window:i] (never later days).
+
+    Columns: base_days, r (residual of day i), med, mad, q1, q3 (of the baseline residuals).
+    Days with fewer than cfg.min_days baseline days get NaN."""
+    n = len(y)
+    out = np.full((n, 5), np.nan)
+    base_days = np.minimum(np.arange(n), cfg.window)
+    for i in range(n):
+        lo = max(0, i - cfg.window)
+        if i - lo < cfg.min_days:
+            continue
+        rb, rt = _residuals(y[lo:i], dow[lo:i], y[i], dow[i], cfg.weekday)
+        med = np.median(rb)
+        q1, q3 = np.percentile(rb, [25, 75])
+        out[i] = (rt, med, np.median(np.abs(rb - med)), q1, q3)
+    stats = pd.DataFrame(out, columns=["r", "med", "mad", "q1", "q3"])
+    stats.insert(0, "base_days", base_days)
+    return stats
+
+
+def _robust_z(s: pd.DataFrame, floor: float) -> np.ndarray:
+    return (0.6745 * (s.r - s.med) / np.maximum(s.mad, floor)).to_numpy()
+
+
+def _share_baseline(share: np.ndarray, cfg: Config) -> tuple[np.ndarray, np.ndarray]:
+    """Causal median and MAD of the negative share (days with reviews only)."""
+    n = len(share)
+    med, mad = np.full(n, np.nan), np.full(n, np.nan)
+    for i in range(n):
+        base = share[max(0, i - cfg.window):i]
+        base = base[~np.isnan(base)]
+        if len(base):
+            med[i] = np.median(base)
+            mad[i] = np.median(np.abs(base - med[i]))
+    return med, mad
+
+
+# ---------------------------------------------------------------- detector
+
+def detect(series: pd.DataFrame, cfg: Config = PRIMARY) -> pd.DataFrame:
+    """Replay the history of every game day by day.
+
+    `series` needs appid, day, n, negative (one row per game and UTC day, no gaps), as in
+    silver/daily_series.parquet. Returns one row per game and day with the scores and flags:
+    raw_alert (rule fired), storewide (store-wide day), alert (final), alert_cold (cold-start rule)."""
+    parts = []
+    for appid, g in series.sort_values(["appid", "day"]).groupby("appid", sort=False):
+        g = g[["appid", "day", "n", "negative"]].reset_index(drop=True)
+        g["share_neg"] = g.negative / g.n.where(g.n > 0)
+        dow = g.day.dt.dayofweek.to_numpy()
+        neg = causal_stats(np.log1p(g.negative.to_numpy(float)), dow, cfg)
+        tot = causal_stats(np.log1p(g.n.to_numpy(float)), dow, cfg)
+        g["base_days"] = neg.base_days
+        g["z_neg"] = _robust_z(neg, cfg.mad_floor)
+        g["z_tot"] = _robust_z(tot, cfg.mad_floor)
+        share = g.share_neg.to_numpy(float)
+        share_med, share_mad = _share_baseline(share, cfg)
+        g["share_med"] = share_med
+        g["z_share"] = 0.6745 * (share - share_med) / np.maximum(share_mad, cfg.share_mad_floor)
+        warm = g.base_days >= cfg.min_days
+        if cfg.rule == "robust_z":
+            fired = g.z_neg > cfg.threshold
+        elif cfg.rule == "iqr":
+            fence = neg.q3 + cfg.iqr_k * np.maximum(neg.q3 - neg.q1, 2 * cfg.mad_floor)
+            fired = neg.r > fence
+        elif cfg.rule == "share":
+            fired = g.z_share > cfg.threshold
+        else:
+            raise ValueError(f"unknown rule {cfg.rule}")
+        g["raw_alert"] = (warm & fired & (g.share_neg > g.share_med.fillna(0))
+                          & (g.negative >= cfg.min_neg)).astype(bool)
+        g["alert_cold"] = (~warm & (g.share_neg >= cfg.cold_share) & (g.n >= cfg.cold_min_n)).astype(bool)
+        parts.append(g)
+    det = pd.concat(parts, ignore_index=True)
+
+    # store-wide discount: the same day, most of the other games jump in volume
+    z = det.pivot(index="day", columns="appid", values="z_tot")
+    valid, hot = z.notna(), z > cfg.storewide_z
+    others_valid = valid.sum(axis=1).to_numpy()[:, None] - valid.to_numpy()
+    others_hot = hot.sum(axis=1).to_numpy()[:, None] - hot.to_numpy()
+    with np.errstate(invalid="ignore", divide="ignore"):
+        sw = (others_valid >= cfg.storewide_min_controls) & (others_hot / others_valid >= cfg.storewide_frac)
+    sw = pd.DataFrame(sw, index=z.index, columns=z.columns).stack().rename("storewide").reset_index()
+    det = det.merge(sw, on=["day", "appid"], how="left")
+    det["storewide"] = det.storewide.fillna(False).astype(bool)
+    det["alert"] = (det.raw_alert & ~det.storewide) if cfg.storewide else det.raw_alert.copy()
+    return det
+
+
+def episodes(det: pd.DataFrame, flag: str = "alert") -> pd.DataFrame:
+    """Consecutive flagged days of a game form one episode."""
+    rows = []
+    for appid, g in det[det[flag]].groupby("appid"):
+        g = g.sort_values("day")
+        block = (g.day.diff() != pd.Timedelta(days=1)).cumsum()
+        for _, e in g.groupby(block):
+            rows.append({"episode_id": f"{appid}_{e.day.iloc[0]:%Y%m%d}", "appid": appid,
+                         "start": e.day.iloc[0], "end": e.day.iloc[-1], "days": len(e),
+                         "peak_z": e.z_neg.max(), "peak_negative": int(e.negative.max()),
+                         "negative": int(e.negative.sum())})
+    cols = ["episode_id", "appid", "start", "end", "days", "peak_z", "peak_negative", "negative"]
+    return pd.DataFrame(rows, columns=cols)
+
+
+# ---------------------------------------------------------------- evaluation
+
+def load_incidents(path) -> pd.DataFrame:
+    """labels/incidents.csv with typed columns; end_day defaults to start_day + 2."""
+    inc = pd.read_csv(path, dtype={"incident_id": str, "cause": str, "source_url": str, "notes": str})
+    inc["appid"] = inc.appid.astype(int)
+    inc["start_day"] = pd.to_datetime(inc.start_day)
+    inc["end_day"] = pd.to_datetime(inc.end_day).fillna(inc.start_day + pd.Timedelta(days=2))
+    inc["launch"] = inc.launch.astype(str).str.lower().isin(["true", "1", "yes"])
+    return inc
+
+
+def evaluate(det: pd.DataFrame, incidents: pd.DataFrame, cfg: Config = PRIMARY) -> tuple[dict, pd.DataFrame]:
+    """Per incident: detected (an alert in [S-1, S+1]), delay, peak z and share of [S, E] flagged.
+
+    Causal recall uses non-launch incidents with at least cfg.min_days baseline days; the others are
+    "cold" and are judged with the cold-start rule as well (plan D4)."""
+    one = pd.Timedelta(days=1)
+    rows = []
+    for _, inc in incidents.iterrows():
+        g = det[det.appid == inc.appid].set_index("day")
+        S, E = inc.start_day, inc.end_day
+        row = {"incident_id": inc.incident_id, "appid": inc.appid, "start_day": S, "end_day": E,
+               "topic_type": inc.get("topic_type"), "launch": inc.launch}
+        if S not in g.index:
+            rows.append(row | {"group": "no data"})
+            continue
+        cold = bool(inc.launch) or g.loc[S, "base_days"] < cfg.min_days
+        flag = (g.alert | g.alert_cold) if cold else g.alert
+        hits = flag.loc[S - one:S + one]
+        span = g.loc[S:E]
+        row |= {"group": "cold start" if cold else "causal",
+                "detected": bool(hits.any()),
+                "delay_days": (hits[hits].index[0] - S).days if hits.any() else np.nan,
+                "peak_z_neg": span.z_neg.max(), "peak_negative": int(span.negative.max()),
+                "share_of_days_flagged": float(flag.loc[S:E].mean())}
+        rows.append(row)
+    per = pd.DataFrame(rows, columns=["incident_id", "appid", "start_day", "end_day", "topic_type", "launch",
+                                      "group", "detected", "delay_days", "peak_z_neg", "peak_negative",
+                                      "share_of_days_flagged"])
+    causal = per[per["group"] == "causal"]
+    cold = per[per["group"] == "cold start"]
+    summary = {"incidents": len(per), "causal incidents": len(causal),
+               "detected (causal)": int(causal.detected.sum()) if len(causal) else 0,
+               "recall (causal)": float(causal.detected.mean()) if len(causal) else np.nan,
+               "median delay, days": float(causal.delay_days.median()) if len(causal) else np.nan,
+               "cold-start incidents": len(cold),
+               "detected (cold start)": int(cold.detected.sum()) if len(cold) else 0,
+               "alert days": int(det.alert.sum()), "episodes": len(episodes(det))}
+    return summary, per
+
+
+def sensitivity(series: pd.DataFrame, incidents: pd.DataFrame, variants: dict = VARIANTS) -> pd.DataFrame:
+    """The sensitivity table of plan section 4: every variant evaluated the same way."""
+    rows = []
+    for name, cfg in variants.items():
+        summary, _ = evaluate(detect(series, cfg), incidents, cfg)
+        rows.append({"variant": name} | summary)
+    return pd.DataFrame(rows).set_index("variant")
+
+
+# ---------------------------------------------------------------- precision (hand check)
+
+def precision_sample(eps: pd.DataFrame, incidents: pd.DataFrame, max_all: int = 150, near_days: int = 30,
+                     n_random: int = 100, seed: int = 42) -> pd.DataFrame:
+    """Which episodes are checked by hand (plan D6).
+
+    `incident` = overlaps [S-1, E+1] of an incident of the same game (no hand check needed).
+    If there are at most `max_all` episodes, all others are checked; otherwise all episodes within
+    ±near_days of an incident and n_random of the rest (fixed seed)."""
+    one = pd.Timedelta(days=1)
+    eps = eps.copy()
+    eps["stratum"] = "far"
+    for _, inc in incidents.iterrows():
+        same = eps.appid == inc.appid
+        overlap = same & (eps.start <= inc.end_day + one) & (eps.end >= inc.start_day - one)
+        near = same & (eps.start <= inc.end_day + pd.Timedelta(days=near_days)) & \
+            (eps.end >= inc.start_day - pd.Timedelta(days=near_days))
+        eps.loc[near & (eps.stratum == "far"), "stratum"] = "near"
+        eps.loc[overlap, "stratum"] = "incident"
+    eps["check"] = eps.stratum != "incident"
+    if len(eps) > max_all:
+        far = eps.index[eps.stratum == "far"]
+        rng = np.random.default_rng(seed)
+        keep = set(rng.choice(far, size=min(n_random, len(far)), replace=False)) if len(far) else set()
+        eps.loc[far, "check"] = [i in keep for i in far]
+    return eps
+
+
+def wilson(k: float, n: float, z: float = 1.96) -> tuple[float, float]:
+    """95 % Wilson interval of a proportion k / n."""
+    if n == 0:
+        return (np.nan, np.nan)
+    p = k / n
+    centre = (p + z * z / (2 * n)) / (1 + z * z / n)
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
+    return (centre - half, centre + half)
+
+
+def precision(checked: pd.DataFrame) -> dict:
+    """Precision from the hand check. `checked` = precision_sample output plus a `verdict` column
+    ("explained" or "unexplained") on the checked rows. Far episodes not checked are represented
+    by the checked ones (weight = far episodes / far checked)."""
+    total = len(checked)
+    inc = int((checked.stratum == "incident").sum())
+    explained = 0.0
+    for stratum in ("near", "far"):
+        s = checked[checked.stratum == stratum]
+        c = s[s.check & s.verdict.notna()]
+        if len(c):
+            explained += (c.verdict == "explained").sum() * len(s) / len(c)
+    lo, hi = wilson(inc + explained, total)
+    return {"episodes": total, "incident episodes": inc, "explained (estimated)": round(explained, 1),
+            "precision_bomb": inc / total if total else np.nan,
+            "precision_event": (inc + explained) / total if total else np.nan,
+            "precision_event 95% CI": (round(lo, 3), round(hi, 3))}
+
+
+CHECK_COLUMNS = ["verdict", "cause", "topic_type", "notes"]
+
+
+def merge_check_file(sampled: pd.DataFrame, path) -> pd.DataFrame:
+    """Write the hand-check sheet (one row per episode), keeping whatever was already filled in.
+
+    verdict: explained / unexplained (only rows with check = True); cause: a few words;
+    topic_type: on_topic / off_topic (plan section 5, ground truth for bursts outside the incident list)."""
+    from pathlib import Path
+    out = sampled.copy()
+    for c in CHECK_COLUMNS:
+        out[c] = pd.NA
+    path = Path(path)
+    if path.exists():
+        old = pd.read_csv(path, dtype=str).set_index("episode_id")
+        for c in CHECK_COLUMNS:
+            if c in old:
+                out[c] = out.episode_id.map(old[c])
+    path.parent.mkdir(parents=True, exist_ok=True)
+    out.to_csv(path, index=False)
+    return out
+
+
+def config_table(cfg: Config = PRIMARY) -> pd.DataFrame:
+    """The constants in force, for the notebook."""
+    return pd.Series(asdict(cfg), name="value").to_frame()
