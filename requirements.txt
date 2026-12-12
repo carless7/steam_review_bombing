@@ -1,0 +1,12 @@
+requests
+pandas>=2.1
+pyarrow
+matplotlib
+# deliverable 2
+duckdb
+scikit-learn
+plotly
+sentence-transformers
+chromadb
+rank_bm25
+openai

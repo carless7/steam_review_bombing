@@ -1,0 +1,16 @@
+# course material: only on our machines
+resources/
+
+# data never goes to git (raw pages contain SteamIDs)
+data/
+*.parquet
+*.jsonl
+salt.txt
+.env
+
+# local tools
+chroma*/
+ollama.log
+.ipynb_checkpoints/
+__pycache__/
+.venv/
