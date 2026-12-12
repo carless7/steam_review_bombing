@@ -1,0 +1,234 @@
+"""Offline tests of radar.labels (fake HTTP session and fake chat client; no Ollama needed).
+
+Run from the repository root:  PYTHONPATH=src python -m unittest discover -s tests -v
+"""
+import importlib.util
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+
+HAS_DEPS = all(importlib.util.find_spec(m) is not None for m in ("pandas", "sklearn", "requests"))
+if HAS_DEPS:
+    import numpy as np
+    import pandas as pd
+    from radar import labels
+
+
+class FakeResponse:
+    def __init__(self, body):
+        self.body = body
+
+    def json(self):
+        return self.body
+
+    def raise_for_status(self):
+        pass
+
+
+class FakeSession:
+    """Records the System One request and answers like tev1 would."""
+
+    def __init__(self):
+        self.sent = []
+
+    def post(self, url, headers=None, timeout=None, json=None):
+        self.sent.append((url, json))
+        if url.endswith("/api/show"):
+            return FakeResponse({"details": {"parameter_size": "0.8B", "quantization_level": "Q4_K_M"}})
+        probs = {t: 0.01 for t in labels.TOPIC_NAMES} | {"account_drm": 0.93}
+        return FakeResponse({"answers": {"about_game": {"type": "noul", "noul": 0.12},
+                                         "topic": {"type": "choice", "choice": "account_drm", "confidence": 0.93,
+                                                   "probabilities": probs}}})
+
+    def get(self, url, timeout=None):
+        if url.endswith("/api/version"):
+            return FakeResponse({"version": "0.40.0"})
+        return FakeResponse({"models": [{"name": "tev1:0.8b", "digest": "abc123", "modified_at": "2026-12-01"}]})
+
+
+class FakeChat:
+    """Stands in for labels.ChatClient: returns canned text, counts calls."""
+
+    def __init__(self, reply):
+        self.reply, self.calls = reply, 0
+
+    def chat(self, messages, temperature=0, **kwargs):
+        self.calls += 1
+        return self.reply
+
+
+@unittest.skipUnless(HAS_DEPS, "needs pandas, scikit-learn and requests")
+class KeywordAndMetricTests(unittest.TestCase):
+    def test_keyword_baseline_english_and_spanish(self):
+        cases = {"Constant stutter and crashes": "performance",
+                 "El juego tiene muchos fallos": "bugs",
+                 "Precio abusivo para lo que ofrece": "price_monetisation",
+                 "Why do I need a PSN account?": "account_drm",
+                 "Servidores caídos todo el día": "servers",
+                 "Boring story": "other",
+                 "crash after login": "performance",          # the first match in the proposal's order wins
+                 None: "other"}
+        for text, topic in cases.items():
+            self.assertEqual(labels.keyword_topic(text), topic, text)
+
+    def test_macro_f1_and_kappa_on_a_known_case(self):
+        f1 = labels.macro_f1(["bugs", "bugs", "servers", "servers"], ["bugs", "servers", "servers", "servers"])
+        self.assertAlmostEqual(f1, (2 / 3 + 0.8) / 2)                  # topics without gold labels are not averaged
+        self.assertAlmostEqual(labels.kappa([1, 1, 0, 0], [1, 0, 0, 0]), 0.5)
+
+    def test_lowest_threshold(self):
+        best = labels.lowest_threshold([0.95, 0.9, 0.8, 0.6, 0.5], [1, 1, 1, 0, 1], target=0.9)
+        self.assertAlmostEqual(best["threshold"], 0.61)
+        self.assertAlmostEqual(best["coverage"], 0.6)
+        self.assertIsNone(labels.lowest_threshold([0.9, 0.8], [0, 0]))
+
+    def test_evaluate_topics_splits_languages(self):
+        gold = pd.DataFrame({"review_id": [1, 2, 3, 4], "about_game": [True, False, True, True],
+                             "topic": ["bugs", "account_drm", "servers", "bugs"],
+                             "language": ["english", "latam", "schinese", "russian"]})
+        pred = pd.DataFrame({"review_id": [1, 2, 3, 4], "kw_topic": ["bugs", "account_drm", "other", "other"],
+                             "dm_topic": ["bugs", "account_drm", "servers", "bugs"],
+                             "dm_p_about_game": [0.9, 0.2, 0.8, 0.7]})
+        ev = labels.evaluate_topics(gold, pred).set_index(["subset", "method"])
+        self.assertEqual(ev.loc[("english+spanish", "keywords"), "reviews"], 2)   # latam counts as Spanish
+        self.assertEqual(ev.loc[("other languages", "keywords"), "macro_f1"], 0.0)
+        self.assertEqual(ev.loc[("all", "decision model"), "macro_f1"], 1.0)
+        self.assertEqual(ev.loc[("all", "decision model"), "about_game accuracy"], 1.0)
+
+
+@unittest.skipUnless(HAS_DEPS, "needs pandas, scikit-learn and requests")
+class SampleAndSheetTests(unittest.TestCase):
+    def setUp(self):
+        n = 1000
+        rng = np.random.default_rng(0)
+        self.reviews = pd.DataFrame({
+            "review_id": np.arange(n), "appid": 553850, "language": "english",
+            "voted_up": rng.random(n) < 0.6,
+            "sample_day": pd.date_range("2024-04-01", periods=50).repeat(20).date,
+            "review_clean": [f"text {i}" for i in range(n)]})
+        self.inc = pd.DataFrame([{"incident_id": "hd2_psn_2024", "appid": 553850,
+                                  "start_day": pd.Timestamp("2024-05-03"), "end_day": pd.Timestamp("2024-05-06")}])
+
+    def test_sample_for_labels(self):
+        s = labels.sample_for_labels(self.reviews, self.inc, n_incident=30, n_random=50, n_double=20)
+        self.assertEqual((s.stratum == "incident").sum(), 30)
+        self.assertEqual((s.stratum == "random").sum(), 50)
+        self.assertFalse(s.review_id.duplicated().any())
+        self.assertFalse(s.voted_up.any())                             # negatives only
+        days = pd.to_datetime(s[s.stratum == "incident"].sample_day)
+        self.assertTrue(((days >= "2024-05-02") & (days <= "2024-05-07")).all())    # [S-1, E+1]
+        self.assertEqual(int(s.double.sum()), 20)
+        self.assertTrue(s.equals(labels.sample_for_labels(self.reviews, self.inc, 30, 50, 20)))   # seed 42
+        dev = labels.sample_dev(self.reviews, s.review_id, n=10)
+        self.assertFalse(dev.review_id.isin(s.review_id).any())
+
+    def test_incident_stratum_can_use_deep_samples(self):
+        deep = pd.DataFrame({"review_id": np.arange(5000, 5100), "appid": 553850, "language": "russian",
+                             "voted_up": False, "sample_day": [pd.Timestamp("2024-05-04").date()] * 100,
+                             "review_clean": "deep text"})
+        s = labels.sample_for_labels(self.reviews, self.inc, n_incident=80, n_random=50, deep=deep)
+        self.assertEqual((s.stratum == "incident").sum(), 80)
+        self.assertTrue(s[s.stratum == "incident"].review_id.isin(deep.review_id).any())
+        self.assertFalse(s[s.stratum == "random"].review_id.isin(deep.review_id).any())   # random: daily samples only
+
+    def test_committed_export_has_no_text(self):
+        tmp = Path(tempfile.mkdtemp())
+        s = labels.sample_for_labels(self.reviews, self.inc, 3, 3, 2)
+        sheet = labels.write_sheet(s, tmp / "sheet_matias.csv", "matias")
+        self.assertIn("review_clean", sheet.columns)                   # the sheet for humans has text (Drive only)
+        sheet["about_game"] = ["yes", "no", "yes", "si", "false", "true"]
+        sheet["topic"] = ["bugs", "account_drm", "servers", "other", "publisher_external", "performance"]
+        lab = labels.read_labels([sheet])
+        out = labels.export_committed(lab, tmp / "topics_hand.csv")
+        self.assertEqual(list(out.columns), labels.COMMITTED_COLUMNS)
+        on_disk = pd.read_csv(tmp / "topics_hand.csv")
+        self.assertEqual(list(on_disk.columns), labels.COMMITTED_COLUMNS)
+        self.assertNotIn("review_clean", on_disk.columns)
+        sheet.loc[0, "topic"] = "graphics"                              # not one of the 8 topics
+        with self.assertRaises(ValueError):
+            labels.read_labels([sheet])
+
+    def test_labeler_agreement(self):
+        lab = pd.DataFrame({"review_id": [1, 2, 3, 4, 1, 2, 3, 4, 5], "appid": 1,
+                            "labeler": ["a"] * 4 + ["b"] * 4 + ["a"],
+                            "about_game": [True, True, False, False, True, False, False, False, True],
+                            "topic": ["bugs", "bugs", "other", "servers", "bugs", "bugs", "other", "other", "bugs"]})
+        ag = labels.labeler_agreement(lab)
+        self.assertEqual(ag["reviews"], 4)
+        self.assertAlmostEqual(ag["about_game kappa"], 0.5)
+        self.assertAlmostEqual(ag["topic agreement"], 0.75)
+        gold = labels.gold_labels(lab, primary="b")
+        self.assertEqual(gold.set_index("review_id").labeler.tolist(), ["b", "b", "b", "b", "a"])
+
+
+@unittest.skipUnless(HAS_DEPS, "needs pandas, scikit-learn and requests")
+class ClientTests(unittest.TestCase):
+    def test_decision_client_sends_typed_questions(self):
+        sess = FakeSession()
+        out = labels.DecisionClient(session=sess).classify(labels.state_text("Need PSN now?", "Helldivers 2", "english"))
+        url, payload = sess.sent[0]
+        self.assertTrue(url.endswith("/v1/systemone"))
+        self.assertEqual(payload["model"], "tev1:0.8b")
+        self.assertEqual(set(payload["questions"]), {"about_game", "topic"})
+        self.assertEqual(payload["questions"]["topic"]["criteria"], labels.TOPICS)
+        self.assertEqual(out["topic"], "account_drm")
+        self.assertAlmostEqual(out["p_about_game"], 0.12)
+        self.assertAlmostEqual(out["p_account_drm"], 0.93)
+
+    def test_chat_baseline_validates_the_schema(self):
+        ok = FakeChat('Sure: {"about_game": false, "topic": "account_drm"}')
+        self.assertEqual(labels.chat_label("x", ok), {"about_game": False, "topic": "account_drm"})
+        with self.assertRaises(ValueError):
+            labels.chat_label("x", FakeChat('{"about_game": "no", "topic": "graphics"}'))
+
+    def test_classify_frame_records_failures(self):
+        df = pd.DataFrame({"review_id": [1, 2], "review_clean": ["fps drops", "lol"], "language": "english",
+                           "game": "Helldivers 2"})
+        out = labels.classify_frame(df, labels.DecisionClient(session=FakeSession()), FakeChat("not json"),
+                                    log=lambda m: None)
+        self.assertEqual(out.kw_topic.tolist(), ["performance", "other"])
+        self.assertEqual(out.dm_topic.tolist(), ["account_drm", "account_drm"])
+        self.assertTrue(out.llm_error.notna().all())
+
+    def test_model_versions(self):
+        v = labels.model_versions(("tev1:0.8b",), session=FakeSession())
+        self.assertEqual((v.digest[0], v.ollama[0], v.quantization[0]), ("abc123", "0.40.0", "Q4_K_M"))
+
+
+@unittest.skipUnless(HAS_DEPS, "needs pandas, scikit-learn and requests")
+class BurstTests(unittest.TestCase):
+    def test_burst_on_off_topic_and_agreement(self):
+        pred = pd.DataFrame({"burst_id": ["psn"] * 4 + ["perf"] * 3,
+                             "dm_p_about_game": [0.1, 0.2, 0.3, 0.9, 0.9, 0.8, 0.2]})
+        bt = labels.burst_topic_type(pred).set_index("burst_id")
+        self.assertEqual(bt.loc["psn", "predicted"], "off_topic")       # 3 of 4 not about the game
+        self.assertEqual(bt.loc["perf", "predicted"], "on_topic")
+        bursts = pd.DataFrame({"burst_id": ["psn", "perf"], "truth": ["off_topic", "on_topic"],
+                               "source": "incident"})
+        ag = labels.burst_agreement(bt.reset_index(), bursts)
+        self.assertEqual((ag["bursts"], ag["agreement"], ag["kappa"]), (2, 1.0, 1.0))
+
+    def test_burst_windows_and_assignment(self):
+        inc = pd.DataFrame([{"incident_id": "psn", "appid": 1, "start_day": pd.Timestamp("2024-05-03"),
+                             "end_day": pd.Timestamp("2024-05-06"), "topic_type": "off_topic"}])
+        eps = pd.DataFrame([{"episode_id": "1_20240504", "appid": 1, "start": pd.Timestamp("2024-05-04"),
+                             "end": pd.Timestamp("2024-05-05")},
+                            {"episode_id": "1_20240806", "appid": 1, "start": pd.Timestamp("2024-08-06"),
+                             "end": pd.Timestamp("2024-08-07")}])
+        check = pd.DataFrame({"episode_id": ["1_20240806"], "topic_type": ["on_topic"]})
+        valve = pd.DataFrame({"appid": [2], "week": [pd.Timestamp("2023-01-02")], "removed": [40]})
+        b = labels.burst_windows(inc, eps, check, valve).set_index("burst_id")
+        self.assertEqual(list(b.index), ["psn", "1_20240806", "valve_2_20230102"])   # overlapping episode dropped
+        self.assertEqual(b.loc["1_20240806", "truth"], "on_topic")
+        self.assertEqual(b.loc["valve_2_20230102", "truth"], "off_topic")
+        rev = pd.DataFrame({"review_id": [1, 2, 3], "appid": 1, "voted_up": [False, True, False],
+                            "sample_day": [pd.Timestamp("2024-05-04").date(), pd.Timestamp("2024-05-04").date(),
+                                           pd.Timestamp("2024-08-07").date()]})
+        a = labels.assign_bursts(rev, b.reset_index())
+        self.assertEqual(sorted(zip(a.burst_id, a.review_id)), [("1_20240806", 3), ("psn", 1)])
+
+
+if __name__ == "__main__":
+    unittest.main()
