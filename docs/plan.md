@@ -41,7 +41,8 @@ Tracks (proposed, swap if you prefer): **A Carles** (data and detector), **B Mat
 | `daily` | Six core games, every UTC day from the first review to 11 Dec 2026, off-topic reviews **included**, `num_per_page=100` | 11,628 game-days | `raw/daily/<appid>.jsonl` |
 | `daily` (extra) | Candidate games of D3, one window each | ≈ 1,400 | same |
 | `weekly_valve` | Six core games, every week, filter off and on back to back, `num_per_page=1` | ≈ 3,300 | `raw/weekly_valve/<appid>.jsonl` |
-| `deep` (Mon) | Incident and flagged days: up to 5 pages of negatives (`review_type=2`) from each of 4 six-hour windows | hundreds | `raw/deep/<appid>.jsonl` |
+| `valve-days` | Day by day, filter off and on, inside the weeks where Valve removed reviews | hundreds | `raw/daily_valve/<appid>.jsonl` |
+| `deep` | Up to 5 pages of negatives (`review_type=2`) from each of 4 six-hour windows. Phase 1 (night of 12–13 Dec): the dated incident candidates, `labels/deep_days_candidates.csv` (119 game-days, a superset of the list). Phase 2 (after the freeze and the first `04_detector` run): the first 7 days of every alert episode | ≤ 2,400 + phase 2 | `raw/deep/<appid>.jsonl` |
 
 - Every line of a raw file is one API response **as received**, plus the request and the fetch time. Files are append-only and resumable: a window already in the file is skipped.
 - First review day of each game: binary search on `total_matching` with date windows (no hard-coded release dates; Baldur's Gate 3 has early-access reviews from 2020).
