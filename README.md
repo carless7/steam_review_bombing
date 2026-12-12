@@ -123,6 +123,9 @@ params = {"appid": appid, "cursor": cursor, "num_per_page": 100,
 - LLMs in Colab: use a T4 GPU runtime and run Ollama inside the VM, exactly as session 2 does (`resources/s2`, Part 0: backend `colab_ollama`, chat model `granite4:3b`, light fallback `granite4:1b`, OpenAI-compatible client at `http://localhost:11434/v1`). Decision models as in session 2 Part 5 (System One API, `tev1:0.8b` on Ollama). Pin model versions and use temperature 0.
 - Embeddings: a multilingual sentence-transformers model, computed once and stored.
 - `requirements.txt` lists the Python packages.
+- Outside Colab, run from the repository root with `src` on the path (PowerShell: `$env:PYTHONPATH = "src"`; bash: `export PYTHONPATH=src`):
+  - tests: `python -m unittest discover -s tests -v`
+  - crawl (resumable, plan §3): `python -m radar.crawl all --last 2026-12-11`; data goes to `$RADAR_DATA`, the Drive folder in Colab, or `./data`.
 
 ## 7. Course material (`resources/`, not in git)
 

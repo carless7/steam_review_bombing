@@ -1,0 +1,310 @@
+"""Resumable crawler for the Steam review API (docs/plan.md, section 3).
+
+Each call asks for one date window of one game. `GetAppReviews` filters on the creation time of
+the review, and its `query_summary` gives the totals of the window, so one call per UTC day gives
+the exact daily counts plus the 100 most recent reviews of that day.
+
+Each response is appended, as received, to a JSON-lines file together with the request and the
+fetch time: the raw layer is never modified. Windows already in the file are skipped, so a run can
+be stopped and restarted at any moment.
+
+Run from the repository root (PowerShell: `$env:PYTHONPATH = "src"` first):
+
+    python -m radar.crawl all                      # the overnight sequence of plan section 3
+    python -m radar.crawl daily --appid 553850 --first 2024-04-20 --last 2024-05-10
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import time
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+from typing import Callable, Iterable, Iterator
+
+import requests
+
+from radar.config import CORE_GAMES, EXTRA_GAMES, data_dir
+
+API = "https://api.steampowered.com/IUserReviewsService/GetAppReviews/v1/"
+BASE_PARAMS = {
+    "filter": 1,           # most recent first: needed to page through a window to its end
+    "review_type": 0,      # all votes
+    "purchase_type": 1,    # all purchase types
+    "languages[0]": "all",
+    "day_range": 0,
+}
+EPOCH = date(2010, 1, 1)   # before the first review of any of our games
+
+Window = tuple[int, int, str]   # (start, end, label): Unix seconds, both ends included
+
+
+class CrawlError(RuntimeError):
+    """The API answered something we must not store: a redirect, or repeated failures."""
+
+
+# ---------------------------------------------------------------- windows
+
+def utc_ts(d: date) -> int:
+    """Unix time of 00:00 UTC on day d."""
+    return int(datetime(d.year, d.month, d.day, tzinfo=timezone.utc).timestamp())
+
+
+def day_windows(first: date, last: date) -> list[Window]:
+    """One window per UTC day from first to last, both included. Label = the day."""
+    days = [first + timedelta(i) for i in range((last - first).days + 1)]
+    return [(utc_ts(d), utc_ts(d + timedelta(1)) - 1, d.isoformat()) for d in days]
+
+
+def week_windows(first: date, last: date) -> list[Window]:
+    """Consecutive 7-day windows from first; the last one stops at last. Label = its first day."""
+    out, d = [], first
+    while d <= last:
+        end = min(d + timedelta(6), last)
+        out.append((utc_ts(d), utc_ts(end + timedelta(1)) - 1, d.isoformat()))
+        d = end + timedelta(1)
+    return out
+
+
+def window_params(appid: int, start: int, end: int, offtopic: int, num_per_page: int) -> dict:
+    """Request for one window. offtopic=0 includes Valve's off-topic reviews, 1 removes them."""
+    return {"appid": appid, **BASE_PARAMS, "num_per_page": num_per_page,
+            "filter_offtopic_activity": offtopic, "date_range_start": start, "date_range_end": end}
+
+
+# ---------------------------------------------------------------- HTTP
+
+class Client:
+    """Polite GET: `pause` seconds after every successful call, retries with backoff.
+
+    A redirect is an error (the retired /appreviews endpoint redirected to the store home), and so
+    is a body without a `response` object after every retry: nothing of that is stored.
+    """
+
+    def __init__(self, pause: float = 1.0, retries: int = 5, session: requests.Session | None = None,
+                 wait: Callable[[float], None] = time.sleep, log: Callable[[str], None] = print):
+        self.pause, self.retries, self.wait, self.log = pause, retries, wait, log
+        self.session = session or requests.Session()
+        self.calls = 0
+
+    def get(self, params: dict) -> dict:
+        for attempt in range(1, self.retries + 1):
+            self.calls += 1
+            try:
+                r = self.session.get(API, params=params, timeout=30, allow_redirects=False)
+            except requests.RequestException as e:
+                self.log(f"  network error {e!r}, retry {attempt}")
+                self.wait(5 * attempt)
+                continue
+            if 300 <= r.status_code < 400:
+                raise CrawlError(f"HTTP {r.status_code} redirect to {r.headers.get('location')!r}")
+            if r.status_code == 429:
+                self.log(f"  rate limited (429), waiting {30 * attempt} s")
+                self.wait(30 * attempt)
+                continue
+            if r.status_code != 200:
+                self.log(f"  HTTP {r.status_code}, retry {attempt}")
+                self.wait(5 * attempt)
+                continue
+            try:
+                body = r.json()
+            except ValueError:
+                body = None
+            if not isinstance(body, dict) or not isinstance(body.get("response"), dict):
+                self.log(f"  unexpected body {r.text[:120]!r}, retry {attempt}")
+                self.wait(5 * attempt)
+                continue
+            self.wait(self.pause)
+            return body
+        raise CrawlError(f"gave up after {self.retries} attempts: {params}")
+
+
+# ---------------------------------------------------------------- raw files
+
+def repair_tail(path: Path, block: int = 1 << 20) -> None:
+    """Cut a last line left half-written by an interrupted run, so appends start on a clean line."""
+    if not path.exists() or path.stat().st_size == 0:
+        return
+    with path.open("rb+") as f:
+        size = f.seek(0, os.SEEK_END)
+        f.seek(size - 1)
+        if f.read(1) == b"\n":
+            return
+        pos = size
+        while pos > 0:                         # search backwards for the last complete line
+            start = max(0, pos - block)
+            f.seek(start)
+            chunk = f.read(pos - start)
+            i = chunk.rfind(b"\n")
+            if i >= 0:
+                f.truncate(start + i + 1)
+                return
+            pos = start
+        f.truncate(0)
+
+
+def read_raw(path: Path) -> Iterator[dict]:
+    """Records of a raw file. Only the last line may be cut (interrupted write); it is skipped."""
+    if not path.exists():
+        return
+    with path.open(encoding="utf-8") as f:
+        prev = None
+        for line in f:
+            if prev is not None:
+                yield json.loads(prev)         # not the last line: must be valid
+            prev = line if line.strip() else None
+        if prev is not None:
+            try:
+                yield json.loads(prev)
+            except json.JSONDecodeError:
+                pass
+
+
+def crawl_windows(client: Client, appid: int, windows: Iterable[Window], path: Path,
+                  offtopic: tuple[int, ...] = (0,), num_per_page: int = 100,
+                  log: Callable[[str], None] = print) -> int:
+    """Fetch every (window, off-topic setting) not yet in `path`. Returns the number of new records."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    repair_tail(path)
+    done = {(r["label"], r["offtopic_filter"]) for r in read_raw(path)}
+    todo = [(w, off) for w in windows for off in offtopic if (w[2], off) not in done]
+    log(f"{appid}: {len(done)} windows already in {path.parent.name}/{path.name}, {len(todo)} to fetch")
+    t0 = time.time()
+    with path.open("a", encoding="utf-8", newline="\n") as f:
+        for i, ((start, end, label), off) in enumerate(todo, 1):
+            params = window_params(appid, start, end, off, num_per_page)
+            body = client.get(params)
+            record = {"appid": appid, "label": label, "offtopic_filter": off, "params": params,
+                      "fetched_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "body": body}
+            f.write(json.dumps(record, ensure_ascii=False) + "\n")
+            f.flush()
+            if i % 100 == 0 or i == len(todo):
+                left = (time.time() - t0) / i * (len(todo) - i) / 60
+                log(f"  {appid}: {i:,}/{len(todo):,} done (last {label}), about {left:.0f} min left")
+    return len(todo)
+
+
+# ---------------------------------------------------------------- first review day
+
+def window_total(client: Client, appid: int, start: int, end: int) -> int:
+    """Number of reviews created in [start, end], off-topic ones included."""
+    resp = client.get(window_params(appid, start, end, 0, 1))["response"]
+    return int(resp.get("total_matching") or resp.get("query_summary", {}).get("total_reviews") or 0)
+
+
+def first_review_day(client: Client, appid: int, last: date, lo: date = EPOCH) -> date:
+    """Earliest UTC day with a review, by binary search on the reviews created in [lo, mid]."""
+    start = utc_ts(lo)
+    if window_total(client, appid, start, utc_ts(last + timedelta(1)) - 1) == 0:
+        raise CrawlError(f"{appid}: no reviews up to {last}")
+    a, b = lo, last
+    while a < b:
+        mid = a + timedelta((b - a).days // 2)
+        if window_total(client, appid, start, utc_ts(mid + timedelta(1)) - 1) > 0:
+            b = mid
+        else:
+            a = mid + timedelta(1)
+    return a
+
+
+def first_days(client: Client, root: Path, appids: Iterable[int], last: date, log=print) -> dict[int, date]:
+    """First review day per game, cached in raw/first_day.json (it does not change)."""
+    path = root / "raw" / "first_day.json"
+    cache = json.loads(path.read_text()) if path.exists() else {}
+    for appid in appids:
+        if str(appid) not in cache:
+            cache[str(appid)] = first_review_day(client, appid, last).isoformat()
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(cache, indent=1))
+            log(f"{appid}: first review on {cache[str(appid)]}")
+    return {a: date.fromisoformat(cache[str(a)]) for a in appids}
+
+
+# ---------------------------------------------------------------- checks
+
+def check_daily(path: Path, first: date | None = None, last: date | None = None) -> dict:
+    """Quick checks of a daily raw file: one record per day, no gaps, reviews inside their day."""
+    labels, total, stored, outside, short = [], 0, 0, 0, 0
+    for r in read_raw(path):
+        resp = r["body"]["response"]
+        reviews = resp.get("reviews", [])
+        n = int(resp.get("total_matching") or 0)
+        s, e = r["params"]["date_range_start"], r["params"]["date_range_end"]
+        labels.append(r["label"])
+        total += n
+        stored += len(reviews)
+        outside += sum(not s <= v["timestamp_created"] <= e for v in reviews)
+        short += len(reviews) < min(n, r["params"]["num_per_page"])
+    if not labels:
+        return {"records": 0}
+    first = first or date.fromisoformat(min(labels))
+    last = last or date.fromisoformat(max(labels))
+    expected = {w[2] for w in day_windows(first, last)}
+    return {"records": len(labels), "first": min(labels), "last": max(labels),
+            "duplicate_days": len(labels) - len(set(labels)), "missing_days": len(expected - set(labels)),
+            "reviews_in_days": total, "reviews_stored": stored,
+            "reviews_outside_their_day": outside, "pages_shorter_than_expected": short}
+
+
+# ---------------------------------------------------------------- jobs
+
+def job_daily(client, root, appids, last, first=None, log=print):
+    starts = {a: first for a in appids} if first else first_days(client, root, appids, last, log)
+    for appid in appids:
+        crawl_windows(client, appid, day_windows(starts[appid], last),
+                      root / "raw" / "daily" / f"{appid}.jsonl", (0,), 100, log)
+
+
+def job_extra(client, root, appids=None, log=print):
+    for appid, (name, a, b) in EXTRA_GAMES.items():
+        if appids is None or appid in appids:
+            crawl_windows(client, appid, day_windows(date.fromisoformat(a), date.fromisoformat(b)),
+                          root / "raw" / "daily" / f"{appid}.jsonl", (0,), 100, log)
+
+
+def job_weekly_valve(client, root, appids, last, first=None, log=print):
+    starts = {a: first for a in appids} if first else first_days(client, root, appids, last, log)
+    for appid in appids:
+        crawl_windows(client, appid, week_windows(starts[appid], last),
+                      root / "raw" / "weekly_valve" / f"{appid}.jsonl", (0, 1), 1, log)
+
+
+def main(argv: list[str] | None = None) -> None:
+    yesterday = datetime.now(timezone.utc).date() - timedelta(1)
+    ap = argparse.ArgumentParser(description="Resumable crawl of Steam reviews by date window (plan section 3).")
+    ap.add_argument("job", choices=["daily", "extra", "weekly-valve", "all"],
+                    help="all = daily (core games), weekly-valve, then extra")
+    ap.add_argument("--appid", type=int, nargs="+", help="only these games (default: the six core games)")
+    ap.add_argument("--first", type=date.fromisoformat, help="first day (default: each game's first review)")
+    ap.add_argument("--last", type=date.fromisoformat, default=yesterday,
+                    help="last day, UTC (default: yesterday, the last complete day)")
+    ap.add_argument("--data", type=Path, help="data folder (default: radar.config.data_dir())")
+    ap.add_argument("--pause", type=float, default=1.0, help="seconds between calls (default 1)")
+    args = ap.parse_args(argv)
+
+    root = args.data or data_dir()
+    (root / "logs").mkdir(parents=True, exist_ok=True)
+    logfile = (root / "logs" / f"crawl_{datetime.now(timezone.utc):%Y%m%d_%H%M%S}.log").open("a", encoding="utf-8")
+
+    def log(msg: str) -> None:
+        line = f"{datetime.now(timezone.utc):%Y-%m-%d %H:%M:%S} {msg}"
+        print(line, flush=True)
+        logfile.write(line + "\n")
+        logfile.flush()
+
+    client = Client(pause=args.pause, log=log)
+    core = args.appid or list(CORE_GAMES)
+    log(f"job={args.job} games={core} first={args.first} last={args.last} data={root}")
+    t0 = time.time()
+    if args.job in ("daily", "all"):
+        job_daily(client, root, core, args.last, args.first, log)
+    if args.job in ("weekly-valve", "all"):
+        job_weekly_valve(client, root, core, args.last, args.first, log)
+    if args.job in ("extra", "all"):
+        job_extra(client, root, args.appid if args.job == "extra" else None, log)
+    log(f"finished: {client.calls:,} calls in {(time.time() - t0) / 60:.1f} min")
+
+
+if __name__ == "__main__":
+    main()

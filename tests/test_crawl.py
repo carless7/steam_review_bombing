@@ -1,0 +1,153 @@
+"""Offline tests of radar.crawl against a fake review API.
+
+Run from the repository root:  PYTHONPATH=src python -m unittest discover -s tests -v
+"""
+import calendar
+import json
+import tempfile
+import unittest
+from datetime import date, timedelta
+from pathlib import Path
+
+from radar import crawl
+
+
+def ts(y, m, d, h=0):
+    return calendar.timegm((y, m, d, h, 0, 0))
+
+
+class FakeResponse:
+    def __init__(self, status, body=None, headers=None):
+        self.status_code, self._body, self.headers = status, body, headers or {}
+        self.text = json.dumps(body) if body is not None else ""
+
+    def json(self):
+        if self._body is None:
+            raise ValueError("no JSON")
+        return self._body
+
+
+class FakeAPI:
+    """Reviews at given creation times; every 10th one is off-topic (removed when the filter is on)."""
+
+    def __init__(self, times, script=None):
+        self.times = sorted(times)
+        self.script = list(script or [])   # responses to return first (errors, redirects)
+        self.calls = []
+
+    def get(self, url, params=None, timeout=None, allow_redirects=True):
+        assert allow_redirects is False
+        self.calls.append(dict(params))
+        if self.script:
+            return self.script.pop(0)
+        s, e = params["date_range_start"], params["date_range_end"]
+        inside = [(i, t) for i, t in enumerate(self.times) if s <= t <= e
+                  and not (params["filter_offtopic_activity"] == 1 and i % 10 == 0)]
+        inside.sort(key=lambda x: -x[1])                       # most recent first
+        page = inside[:params["num_per_page"]]
+        reviews = [{"recommendationid": str(i), "timestamp_created": t} for i, t in page]
+        return FakeResponse(200, {"response": {
+            "query_summary": {"num_reviews": len(page), "total_reviews": len(inside)},
+            "total_matching": len(inside), "reviews": reviews, "cursor": "AoJ"}})
+
+
+def client(api, waits=None):
+    return crawl.Client(pause=0, session=api, wait=(waits.append if waits is not None else lambda s: None),
+                        log=lambda m: None)
+
+
+class WindowTests(unittest.TestCase):
+    def test_day_windows_are_utc_days_without_gaps(self):
+        w = crawl.day_windows(date(2024, 5, 3), date(2024, 5, 5))
+        self.assertEqual([x[2] for x in w], ["2024-05-03", "2024-05-04", "2024-05-05"])
+        self.assertEqual(w[0][0], ts(2024, 5, 3))
+        self.assertEqual(w[-1][1], ts(2024, 5, 6) - 1)
+        for a, b in zip(w, w[1:]):
+            self.assertEqual(a[1] + 1, b[0])
+
+    def test_week_windows_cover_every_day_once(self):
+        first, last = date(2024, 1, 1), date(2024, 1, 20)
+        w = crawl.week_windows(first, last)
+        self.assertEqual(len(w), 3)
+        self.assertEqual(w[0][0], ts(2024, 1, 1))
+        self.assertEqual(w[-1][1], ts(2024, 1, 21) - 1)      # the last window is cut at `last`
+        for a, b in zip(w, w[1:]):
+            self.assertEqual(a[1] + 1, b[0])
+
+
+class ClientTests(unittest.TestCase):
+    def test_redirect_is_an_error(self):
+        api = FakeAPI([], script=[FakeResponse(302, headers={"location": "https://store.steampowered.com/"})])
+        with self.assertRaises(crawl.CrawlError):
+            client(api).get(crawl.window_params(1, 0, 1, 0, 100))
+
+    def test_429_backs_off_then_succeeds(self):
+        waits = []
+        api = FakeAPI([ts(2024, 5, 3, 12)], script=[FakeResponse(429)])
+        body = client(api, waits).get(crawl.window_params(1, ts(2024, 5, 3), ts(2024, 5, 4) - 1, 0, 100))
+        self.assertEqual(body["response"]["total_matching"], 1)
+        self.assertEqual(waits[0], 30)
+
+    def test_body_without_response_is_retried_then_fails(self):
+        api = FakeAPI([], script=[FakeResponse(200, {"error": "x"})] * 5)
+        with self.assertRaises(crawl.CrawlError):
+            client(api).get(crawl.window_params(1, 0, 1, 0, 100))
+
+
+class CrawlTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        # 3 reviews a day at 01:00, 12:00 and 23:00 UTC, from 1 to 5 May 2024, plus 150 on 3 May
+        times = [ts(2024, 5, d, h) for d in range(1, 6) for h in (1, 12, 23)]
+        times += [ts(2024, 5, 3, 0) + 60 * i for i in range(150)]
+        self.api = FakeAPI(times)
+        self.windows = crawl.day_windows(date(2024, 5, 1), date(2024, 5, 5))
+
+    def test_one_record_per_day_and_resume_does_not_refetch(self):
+        path = self.tmp / "daily" / "1.jsonl"
+        self.assertEqual(crawl.crawl_windows(client(self.api), 1, self.windows, path, log=lambda m: None), 5)
+        self.assertEqual(crawl.crawl_windows(client(self.api), 1, self.windows, path, log=lambda m: None), 0)
+        self.assertEqual(len(self.api.calls), 5)
+        records = list(crawl.read_raw(path))
+        self.assertEqual([r["label"] for r in records], [w[2] for w in self.windows])
+        may3 = records[2]["body"]["response"]
+        self.assertEqual(may3["total_matching"], 153)            # exact count of the day
+        self.assertEqual(len(may3["reviews"]), 100)              # page capped at 100, the most recent
+        self.assertEqual(may3["reviews"][0]["timestamp_created"], ts(2024, 5, 3, 23))
+
+    def test_a_cut_last_line_is_repaired(self):
+        path = self.tmp / "daily" / "1.jsonl"
+        crawl.crawl_windows(client(self.api), 1, self.windows[:2], path, log=lambda m: None)
+        with path.open("a", encoding="utf-8") as f:
+            f.write('{"appid": 1, "label": "2024-05-03", "offt')     # interrupted write
+        crawl.crawl_windows(client(self.api), 1, self.windows, path, log=lambda m: None)
+        lines = path.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(len(lines), 5)
+        self.assertEqual([json.loads(x)["label"] for x in lines], [w[2] for w in self.windows])
+
+    def test_valve_pairs_off_and_on(self):
+        path = self.tmp / "weekly_valve" / "1.jsonl"
+        weeks = crawl.week_windows(date(2024, 5, 1), date(2024, 5, 5))
+        crawl.crawl_windows(client(self.api), 1, weeks, path, offtopic=(0, 1), num_per_page=1, log=lambda m: None)
+        off, on = [r["body"]["response"]["total_matching"] for r in crawl.read_raw(path)]
+        self.assertEqual(off, 165)
+        self.assertEqual(off - on, 17)                           # every 10th review is off-topic
+
+    def test_check_daily(self):
+        path = self.tmp / "daily" / "1.jsonl"
+        crawl.crawl_windows(client(self.api), 1, self.windows, path, log=lambda m: None)
+        c = crawl.check_daily(path)
+        self.assertEqual((c["records"], c["duplicate_days"], c["missing_days"]), (5, 0, 0))
+        self.assertEqual(c["reviews_in_days"], 165)
+        self.assertEqual(c["reviews_stored"], 112)               # 4 days x 3 + 100 on 3 May
+        self.assertEqual((c["reviews_outside_their_day"], c["pages_shorter_than_expected"]), (0, 0))
+
+    def test_first_review_day(self):
+        api = FakeAPI([ts(2016, 8, 12, 17), ts(2016, 8, 13, 3), ts(2020, 1, 1)])
+        day = crawl.first_review_day(client(api), 7, last=date(2026, 12, 11))
+        self.assertEqual(day, date(2016, 8, 12))
+        self.assertLess(len(api.calls), 20)                      # binary search, not a scan
+
+
+if __name__ == "__main__":
+    unittest.main()
