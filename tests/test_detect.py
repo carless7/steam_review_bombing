@@ -96,6 +96,55 @@ class DetectorTests(unittest.TestCase):
         self.assertEqual(eps.episode_id.iloc[0], "1_20240131")
 
 
+HAS_SKLEARN = importlib.util.find_spec("sklearn") is not None
+
+
+@unittest.skipUnless(HAS_PANDAS and HAS_SKLEARN, "needs pandas and scikit-learn")
+class IsolationForestTests(unittest.TestCase):
+    def test_daily_features(self):
+        rows = [  # appid, day, language, voted_up, minutes at review, num_reviews, text
+            (1, "2024-01-01", "english", False, 30, 1, "This game is  BROKEN"),
+            (1, "2024-01-01", "english", False, 120, 3, "this game is broken"),
+            (1, "2024-01-01", "english", True, 300, 5, "fun"),
+            (1, "2024-01-01", "english", True, 600, 7, "great co-op"),
+            (1, "2024-01-02", "english", False, 90, 2, "no"),
+            (1, "2024-01-02", "russian", True, 90, 4, "хорошо"),
+            (1, "2024-01-03", "russian", True, 90, 4, "хорошо"),
+            (1, "2024-01-03", "english", True, 90, 4, "ok"),
+        ]
+        rv = pd.DataFrame(rows, columns=["appid", "sample_day", "language", "voted_up", "playtime_at_review",
+                                         "num_reviews", "review_clean"])
+        f = detect.daily_features(rv).set_index("day")
+        self.assertEqual(f.share_under_1h.iloc[0], 0.25)
+        self.assertEqual(f.share_dup_neg.tolist(), [1.0, 0.0, 0.0])          # "no" is too short to count
+        self.assertTrue(np.isnan(f.share_new_lang.iloc[0]))                 # no baseline on the first day
+        self.assertEqual(f.share_new_lang.iloc[1], 0.5)                     # Russian was absent before
+        self.assertEqual(f.share_new_lang.iloc[2], 0.0)                     # 1 of 6 before: no longer rare
+        self.assertEqual(f.median_reviews.iloc[0], 4.0)
+
+    def features(self, det, seed=0):
+        rng = np.random.default_rng(seed)
+        f = det[["appid", "day"]].copy()
+        f["share_under_1h"] = rng.normal(0.05, 0.01, len(f))
+        f["share_new_lang"] = rng.normal(0.02, 0.005, len(f))
+        f["share_dup_neg"] = rng.normal(0.01, 0.003, len(f))
+        f["median_reviews"] = rng.normal(10, 1, len(f))
+        return f
+
+    def test_iforest_flags_an_unusual_day_causally(self):
+        s = put(make(1, days=200), 150, 1000, 500)
+        det = detect.detect(s)
+        f = self.features(det)
+        f.loc[150, ["share_under_1h", "share_new_lang", "share_dup_neg"]] = (0.9, 0.7, 0.8)
+        a = detect.iforest_alerts(det, f)
+        self.assertTrue(a.alert_iforest[150])
+        self.assertFalse(a.alert_iforest[:30].any())                         # no model before 30 days of history
+        f2 = f.copy()
+        f2.loc[161:, "share_under_1h"] = 0.99
+        b = detect.iforest_alerts(det, f2)
+        pd.testing.assert_series_equal(a.alert_iforest[:161], b.alert_iforest[:161])
+
+
 @unittest.skipUnless(HAS_PANDAS, "needs pandas")
 class EvaluationTests(unittest.TestCase):
     def setUp(self):

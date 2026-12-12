@@ -226,13 +226,93 @@ def evaluate(det: pd.DataFrame, incidents: pd.DataFrame, cfg: Config = PRIMARY) 
     return summary, per
 
 
-def sensitivity(series: pd.DataFrame, incidents: pd.DataFrame, variants: dict = VARIANTS) -> pd.DataFrame:
-    """The sensitivity table of plan section 4: every variant evaluated the same way."""
+def sensitivity(series: pd.DataFrame, incidents: pd.DataFrame, variants: dict = VARIANTS,
+                features: pd.DataFrame | None = None) -> pd.DataFrame:
+    """The sensitivity table of plan section 4: every variant evaluated the same way.
+    With `features` (daily_features output) the Isolation Forest variant is added."""
     rows = []
     for name, cfg in variants.items():
         summary, _ = evaluate(detect(series, cfg), incidents, cfg)
         rows.append({"variant": name} | summary)
+    if features is not None:
+        det = iforest_alerts(detect(series), features)
+        det["alert"] = det.alert_iforest
+        summary, _ = evaluate(det, incidents)
+        rows.append({"variant": "Isolation Forest (reviewer features)"} | summary)
     return pd.DataFrame(rows).set_index("variant")
+
+
+# ---------------------------------------------------------------- Isolation Forest variant
+
+IFOREST_FEATURES = ["log_neg", "share_neg", "share_under_1h", "share_new_lang", "share_dup_neg", "log_median_reviews"]
+
+
+def daily_features(reviews: pd.DataFrame, window: int = 28, rare: float = 0.01, min_chars: int = 10) -> pd.DataFrame:
+    """Reviewer features per game and day from the daily samples (silver reviews), all causal.
+
+    share_under_1h: reviews written with < 60 min played; share_new_lang: reviews in languages with
+    < 1 % of the sample of the previous 28 days; share_dup_neg: negative reviews whose text (lowercase,
+    spaces collapsed, >= 10 characters) appears at least twice among that day's negatives;
+    median_reviews: median `num_reviews` of the authors. Same sample procedure every day (last 100)."""
+    r = reviews[["appid", "sample_day", "language", "voted_up", "playtime_at_review", "num_reviews",
+                 "review_clean"]].copy()
+    r["appid"] = r.appid.astype(int)
+    r["day"] = pd.to_datetime(r.sample_day)
+    r["under_1h"] = r.playtime_at_review.astype(float) < 60
+    r["negative"] = ~r.voted_up.astype(bool)
+    norm = r.review_clean.astype("string").str.lower().str.replace(r"\s+", " ", regex=True).str.strip()
+    r["norm"] = norm.where(norm.str.len() >= min_chars)
+    neg = r[r.negative & r.norm.notna()]
+    times = neg.groupby(["appid", "day", "norm"]).norm.transform("size")
+    r["dup_neg"] = False
+    r.loc[times.index, "dup_neg"] = (times >= 2).to_numpy()
+    g = r.groupby(["appid", "day"])
+    feats = pd.DataFrame({
+        "share_under_1h": g.under_1h.mean(),
+        "median_reviews": g.num_reviews.median().astype(float),
+    })
+    feats["share_dup_neg"] = r[r.negative].groupby(["appid", "day"]).dup_neg.mean()
+    feats["share_dup_neg"] = feats.share_dup_neg.fillna(0.0)   # no negative review in the sample: no duplicate
+    parts = []
+    for appid, x in r.groupby("appid"):
+        counts = x.groupby(["day", "language"], observed=True).size().unstack(fill_value=0)
+        counts = counts.asfreq("D", fill_value=0)
+        base = counts.shift(1).rolling(window, min_periods=1).sum()
+        base_share = base.div(base.sum(axis=1), axis=0)
+        is_rare = (base_share < rare) | base_share.isna()
+        today = counts.div(counts.sum(axis=1).where(counts.sum(axis=1) > 0), axis=0)
+        new = (today * is_rare).sum(axis=1, min_count=1).where(base.sum(axis=1) > 0)
+        parts.append(pd.DataFrame({"appid": appid, "day": new.index, "share_new_lang": new.to_numpy()}))
+    feats = feats.reset_index().merge(pd.concat(parts), on=["appid", "day"], how="left")
+    return feats
+
+
+def iforest_alerts(det: pd.DataFrame, features: pd.DataFrame, history: int = 90, refit_every: int = 7,
+                   min_history: int = 30, contamination: float = 0.02, seed: int = 42, min_neg: int = 20) -> pd.DataFrame:
+    """Causal Isolation Forest (session 1): refitted every 7 days on the previous 90 days of each game,
+    alert if predict == -1 and at least 20 negatives. Adds `iforest_score` and `alert_iforest`."""
+    from sklearn.ensemble import IsolationForest
+    d = det.merge(features, on=["appid", "day"], how="left").sort_values(["appid", "day"]).reset_index(drop=True)
+    d["log_neg"] = np.log1p(d.negative)
+    d["log_median_reviews"] = np.log1p(d.median_reviews)
+    d["iforest_score"] = np.nan
+    d["alert_iforest"] = False
+    for appid, g in d.groupby("appid"):
+        X = g[IFOREST_FEATURES].to_numpy(float)
+        ok = ~np.isnan(X).any(axis=1)
+        idx = g.index.to_numpy()
+        for i in range(min_history, len(g), refit_every):
+            train = X[max(0, i - history):i][ok[max(0, i - history):i]]
+            if len(train) < min_history:
+                continue
+            model = IsolationForest(n_estimators=200, contamination=contamination, random_state=seed).fit(train)
+            block = np.arange(i, min(i + refit_every, len(g)))
+            block = block[ok[block]]
+            if len(block):
+                d.loc[idx[block], "iforest_score"] = model.score_samples(X[block])
+                d.loc[idx[block], "alert_iforest"] = model.predict(X[block]) == -1
+    d["alert_iforest"] = d.alert_iforest & (d.negative >= min_neg)
+    return d
 
 
 # ---------------------------------------------------------------- precision (hand check)
