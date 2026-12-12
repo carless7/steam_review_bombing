@@ -20,4 +20,16 @@ Candidates to check (plan D3, section 4): Helldivers 2 PSN (May 2024), Overwatch
 
 ## `topics_hand.csv` (track B, plan section 5)
 
-`review_id, appid, labeler, about_game, topic, translated`
+`review_id, appid, labeler, about_game, topic, translated`, exported by `05_labels` from the filled sheets (the sheets have text and stay in Drive).
+
+## `rag_questions.csv` (track B, plan section 6)
+
+`qid, question, source_review_id, answerable`: 30 answerable questions, each written from one review (its `review_id`), and 10 the corpus cannot answer (`source_review_id` empty, `answerable` false). Written before the index is queried.
+
+## `precision_check.csv` (track A, plan D6)
+
+Written by `04_detector` (one row per alert episode, which ones to check); filled by hand: `verdict` (explained / unexplained), `cause`, `topic_type` (on_topic / off_topic). Episode ids and labels only.
+
+## `deep_days_candidates.csv`, `incident_candidates.md`
+
+The days crawled for the deep samples of the dated candidates, and the candidates with their sources (input for `incidents.csv`).

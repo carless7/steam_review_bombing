@@ -1,0 +1,73 @@
+# Status: what is done and what is left
+
+Last update: Sat 12 Dec 2026, night. Deadline: Thu 17 Dec. Decisions are in `docs/plan.md` (D1–D12), problems in `docs/issues.md`, the run order of the notebooks in the README. Tick a box and update the date when something changes.
+
+Legend: [x] done · [~] in progress · [ ] to do. "Code" means written and tested offline (79 tests); "run" means executed on the real data with the team salt, with saved outputs.
+
+## 1. Done
+
+**Plan and records**
+- [x] Implementation plan with decisions D1–D12, pre-registered detector (plan §4) and protocols for every goal (plan §5–8)
+- [x] Issues log (`docs/issues.md`), the source of section 8.3
+- [x] Run order of the notebooks (README §6)
+
+**Code (`src/radar/`, tested offline)**
+- [x] `crawl.py`: daily series by date window, Valve weekly comparison, extra-game windows, Valve days, deep samples of negatives; resumable
+- [x] `clean.py`: raw → bronze (SteamID hashed at ingestion, schema check, `hardware` dropped) → silver (daily series, Valve tables, cleaned reviews, deep reviews)
+- [x] `detect.py`: causal detector, store-wide discount, cold-start rule, Isolation Forest variant, evaluation, precision sampling, sensitivity table
+- [x] `labels.py`: topic scheme, keyword baseline, 300-review sample, labelling sheets, decision-model and chat clients, macro-F1, κ, thresholds, on/off-topic of bursts
+- [x] `rag.py`: corpus, multilingual embeddings, ChromaDB, BM25 (CJK-aware), hybrid RRF, hit@k, grounded answers with citations and refusals
+- [x] `vote.py`: legal vs leaky features, time split, baseline, logistic regression, gradient boosting, leakage experiment
+- [x] `privacy.py`: Laplace DP daily counts, k ≥ 5 review table, information loss, detector on DP counts, uniqueness
+- [x] `results.py`: every notebook saves its metrics to `results/` (with time and commit) for the deliverable
+
+**Notebooks (`notebooks/`, no outputs yet)**
+- [x] 01 ingest · 02 clean · 03 explore · 04 detector · 05 labels · 06 RAG · 07 vote · 08 privacy
+- [x] 02, 03, 04, 07 and 08 executed end to end on a temporary copy of the data with a dummy salt (code check only, not results)
+- [ ] 05 and 06 never executed: they need Ollama and a T4 GPU in Colab
+
+**Labels and inputs**
+- [x] `labels/incident_candidates.md`: candidates with sources, UTC start days and an inclusion rule written before the freeze
+- [x] `labels/deep_days_candidates.csv`: the days of the dated candidates for the deep crawl
+- [x] Templates: `labels/incidents.csv`, `labels/rag_questions.csv` (headers only)
+
+## 2. In progress
+
+- [~] Overnight crawl (started 12 Dec 22:05): daily series of the six games → Valve weekly → five extra games. Expected end about 04:40.
+- [~] Chained crawl, starts by itself when the first one ends: resume anything missing → Metro: Last Light Redux → Valve days → deep samples of the incident candidates. Expected end about 06:00.
+
+## 3. Left to do
+
+**Data**
+- [ ] Check the overnight logs (`data/logs/`): every job finished, no errors
+- [ ] Upload `data/raw/` to `MyDrive/BigData/data/raw/`, then delete the local copy (it holds SteamIDs)
+- [ ] Run `02_clean` in Colab with the team salt; the three of us compare the salt fingerprint
+- [ ] Deep samples phase 2 (alert days): after the incident freeze and the first `04_detector` run, the "deep samples" cells of `01_ingest`, then `02_clean` again
+
+**Human work**
+- [ ] Verify the candidates and fill `labels/incidents.csv` (one row per incident, source URL required); decide the `topic_type` of the ambiguous ones (Helldivers 2 anti-cheat, Rome II, Overwatch 2 launch); **freeze: Sun 13 Dec 20:00**, committed
+- [ ] Hand labels: 300 negatives with `05_labels`, 50 of them labelled twice; commit `labels/topics_hand.csv` (ids and labels only)
+- [ ] RAG test set: 30 answerable questions (each with its source review) + 10 unanswerable, written **before** the index is queried, in `labels/rag_questions.csv`
+- [ ] Precision check by hand of the detector episodes (verdict, cause, on/off-topic for episodes outside incidents); commit `labels/precision_check.csv`
+
+**Runs on the real data (Colab, in the README order)**
+- [ ] `03_explore`
+- [ ] `04_detector`: evaluation on the frozen list, sensitivity table with the Isolation Forest
+- [ ] `05_labels` (T4): decision model on the 300 and on the burst negatives; topic F1 vs keywords; on/off-topic agreement and κ
+- [ ] `06_rag` (T4): index, hit@5 for dense / BM25 / hybrid, refusals
+- [ ] `07_vote`: AUC legal vs leaky on the time split
+- [ ] `08_privacy`: DP counts, information loss, k-anonymous table; topic counts with ε = 0.2 once `05_labels` has run
+
+**Deliverable and talk**
+- [ ] `deliverable2.ipynb` section 8: 8.1 implementation per pipeline step, 8.2 results per goal (read from `results/`), 8.3 issues (from `docs/issues.md`), 8.4 conclusions and future work
+- [ ] Update the "Use of generative AI" note at the top of `deliverable2.ipynb`
+- [ ] Every number in the text and the slides checked against a saved output
+- [ ] Slides and a 10–15 min talk; rehearsal
+- [ ] Delivery on Thu 17 Dec
+
+## 4. Open points to keep in mind
+
+- Baldur's Gate 3 is not a clean control: a documented off-topic wave on 13 Dec 2024 (issues log).
+- The daily samples are the last 100 reviews of each day: exact shares only from the daily series (issues log).
+- The vote is the current vote; about a quarter of HD2's sample reviews were edited (issues log).
+- If a goal is not met, it is reported as it is in 8.2 and explained in 8.3; targets are never changed after seeing results.
