@@ -150,6 +150,30 @@ class PipelineTests(unittest.TestCase):
         self.assertTrue(any("2 duplicated review ids" in p for p in problems))
         self.assertEqual(len(clean.read_silver_reviews(self.root)), 5)
 
+    def test_deep_samples_and_valve_days(self):
+        d3 = date(2024, 5, 5)
+        t = day_ts(d3)
+        deep = []
+        for page, ids in enumerate([(10, 11), (12,)]):
+            rec = record(553850, d3, [review(i, f"7656119800000{i:04d}", t + 60 * i, voted_up=False) for i in ids],
+                         npp=2, total=3, negative=3)
+            rec["label"], rec["page"] = "2024-05-05T00", page
+            rec["params"]["date_range_end"] = t + 6 * 3600 - 1
+            rec["params"]["review_type"] = 2
+            deep.append(rec)
+        write(self.raw / "deep" / "553850.jsonl", deep)
+        write(self.raw / "daily_valve" / "553850.jsonl", [record(553850, d3, [], 0, 1, total=150, negative=50),
+                                                        record(553850, d3, [], 1, 1, total=140, negative=41)])
+        self.assertEqual(self.run_all(), [])
+        dr = clean.read_silver_reviews(self.root, name="deep_reviews").sort_values("review_id")
+        self.assertEqual(dr.review_id.tolist(), [10, 11, 12])
+        self.assertEqual(dr.sample_rank.tolist(), [0, 1, 2])          # page 1 continues after page 0
+        self.assertEqual(set(dr.window_label), {"2024-05-05T00"})
+        self.assertFalse(dr.voted_up.any())
+        vd = pd.read_parquet(self.root / "silver" / "valve_daily.parquet")
+        self.assertEqual((vd.removed[0], vd.neg_all[0] - vd.neg_filtered[0]), (10, 9))
+        self.assertEqual(len(clean.read_silver_reviews(self.root)), 5)   # daily samples untouched
+
     def test_wrong_type_is_a_schema_error(self):
         bad = self.days[0] | {}
         bad["body"] = json.loads(json.dumps(bad["body"]))

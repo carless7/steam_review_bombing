@@ -67,10 +67,22 @@ def week_windows(first: date, last: date) -> list[Window]:
     return out
 
 
-def window_params(appid: int, start: int, end: int, offtopic: int, num_per_page: int) -> dict:
-    """Request for one window. offtopic=0 includes Valve's off-topic reviews, 1 removes them."""
-    return {"appid": appid, **BASE_PARAMS, "num_per_page": num_per_page,
-            "filter_offtopic_activity": offtopic, "date_range_start": start, "date_range_end": end}
+def window_params(appid: int, start: int, end: int, offtopic: int, num_per_page: int,
+                  review_type: int = 0, cursor: str | None = None) -> dict:
+    """Request for one window. offtopic=0 includes Valve's off-topic reviews, 1 removes them.
+    review_type: 0 all, 1 positive, 2 negative. cursor: for the next page of the same window."""
+    p = {"appid": appid, **BASE_PARAMS, "num_per_page": num_per_page,
+         "filter_offtopic_activity": offtopic, "date_range_start": start, "date_range_end": end}
+    p["review_type"] = review_type
+    if cursor:
+        p["cursor"] = cursor
+    return p
+
+
+def hour_windows(day: date, hours: int = 6) -> list[Window]:
+    """The UTC day split into windows of `hours`. Label = YYYY-MM-DDTHH."""
+    s = utc_ts(day)
+    return [(s + h * 3600, s + (h + hours) * 3600 - 1, f"{day.isoformat()}T{h:02d}") for h in range(0, 24, hours)]
 
 
 # ---------------------------------------------------------------- HTTP
@@ -185,6 +197,58 @@ def crawl_windows(client: Client, appid: int, windows: Iterable[Window], path: P
     return len(todo)
 
 
+def crawl_pages(client: Client, appid: int, windows: Iterable[Window], path: Path, review_type: int = 2,
+                max_pages: int = 5, num_per_page: int = 100, log: Callable[[str], None] = print) -> int:
+    """Up to `max_pages` pages of each window, following the cursor (off-topic reviews included).
+
+    One record per page, with its `page` number; a window is finished when it has max_pages pages,
+    a page came back short, or the cursor ended or repeated. Resumes from the last stored cursor."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    repair_tail(path)
+    pages: dict[str, list[dict]] = {}
+    for r in read_raw(path):
+        pages.setdefault(r["label"], []).append(r)
+    new = 0
+    with path.open("a", encoding="utf-8", newline="\n") as f:
+        for start, end, label in windows:
+            have = sorted(pages.get(label, []), key=lambda r: r["page"])
+            cursors = [r["body"]["response"].get("cursor") for r in have]
+            while len(have) < max_pages:
+                if have:
+                    last = have[-1]["body"]["response"]
+                    if len(last.get("reviews", [])) < num_per_page or not last.get("cursor") \
+                            or last.get("cursor") in cursors[:-1]:
+                        break
+                cursor = have[-1]["body"]["response"]["cursor"] if have else "*"
+                params = window_params(appid, start, end, 0, num_per_page, review_type, cursor)
+                body = client.get(params)
+                record = {"appid": appid, "label": label, "offtopic_filter": 0, "page": len(have), "params": params,
+                          "fetched_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "body": body}
+                f.write(json.dumps(record, ensure_ascii=False) + "\n")
+                f.flush()
+                have.append(record)
+                cursors.append(body["response"].get("cursor"))
+                new += 1
+    log(f"{appid}: {new} new pages in {path.parent.name}/{path.name}")
+    return new
+
+
+def valve_weeks(path: Path) -> list[tuple[date, date, int]]:
+    """Weeks of a weekly_valve raw file where Valve's filter removed reviews: (first day, last day, removed)."""
+    totals: dict[str, dict[int, tuple[int, int, int]]] = {}
+    for r in read_raw(path):
+        p = r["params"]
+        totals.setdefault(r["label"], {})[r["offtopic_filter"]] = (
+            int(r["body"]["response"].get("total_matching") or 0), p["date_range_start"], p["date_range_end"])
+    out = []
+    for label, t in sorted(totals.items()):
+        if 0 in t and 1 in t and t[0][0] > t[1][0]:
+            first = datetime.fromtimestamp(t[0][1], timezone.utc).date()
+            last = datetime.fromtimestamp(t[0][2], timezone.utc).date()
+            out.append((first, last, t[0][0] - t[1][0]))
+    return out
+
+
 # ---------------------------------------------------------------- first review day
 
 def window_total(client: Client, appid: int, start: int, end: int) -> int:
@@ -270,11 +334,35 @@ def job_weekly_valve(client, root, appids, last, first=None, log=print):
                       root / "raw" / "weekly_valve" / f"{appid}.jsonl", (0, 1), 1, log)
 
 
+def job_valve_days(client, root, appids, log=print):
+    """Day by day, filter off and on, inside every week where Valve removed reviews (plan D2)."""
+    for appid in appids:
+        weekly = root / "raw" / "weekly_valve" / f"{appid}.jsonl"
+        weeks = valve_weeks(weekly) if weekly.exists() else []
+        log(f"{appid}: {len(weeks)} weeks with reviews removed by Valve")
+        windows = [w for first, last, _ in weeks for w in day_windows(first, last)]
+        crawl_windows(client, appid, windows, root / "raw" / "daily_valve" / f"{appid}.jsonl", (0, 1), 1, log)
+
+
+def job_deep(client, root, days_file: Path, log=print):
+    """Negatives of incident and alert days (plan section 3): a CSV with columns appid, day."""
+    import csv
+    wanted: dict[int, set[date]] = {}
+    with Path(days_file).open(encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            wanted.setdefault(int(row["appid"]), set()).add(date.fromisoformat(row["day"][:10]))
+    for appid, days in wanted.items():
+        windows = [w for d in sorted(days) for w in hour_windows(d)]
+        crawl_pages(client, appid, windows, root / "raw" / "deep" / f"{appid}.jsonl", log=log)
+
+
 def main(argv: list[str] | None = None) -> None:
     yesterday = datetime.now(timezone.utc).date() - timedelta(1)
     ap = argparse.ArgumentParser(description="Resumable crawl of Steam reviews by date window (plan section 3).")
-    ap.add_argument("job", choices=["daily", "extra", "weekly-valve", "all"],
-                    help="all = daily (core games), weekly-valve, then extra")
+    ap.add_argument("job", choices=["daily", "extra", "weekly-valve", "all", "valve-days", "deep"],
+                    help="all = daily (core games), weekly-valve, then extra; valve-days needs weekly-valve; "
+                         "deep needs --days-file")
+    ap.add_argument("--days-file", type=Path, help="deep: CSV with columns appid, day")
     ap.add_argument("--appid", type=int, nargs="+", help="only these games (default: the six core games)")
     ap.add_argument("--first", type=date.fromisoformat, help="first day (default: each game's first review)")
     ap.add_argument("--last", type=date.fromisoformat, default=yesterday,
@@ -303,6 +391,12 @@ def main(argv: list[str] | None = None) -> None:
         job_weekly_valve(client, root, core, args.last, args.first, log)
     if args.job in ("extra", "all"):
         job_extra(client, root, args.appid if args.job == "extra" else None, log)
+    if args.job == "valve-days":
+        job_valve_days(client, root, core, log)
+    if args.job == "deep":
+        if not args.days_file:
+            ap.error("deep needs --days-file")
+        job_deep(client, root, args.days_file, log)
     log(f"finished: {client.calls:,} calls in {(time.time() - t0) / 60:.1f} min")
 
 

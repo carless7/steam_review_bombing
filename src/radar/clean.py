@@ -3,10 +3,13 @@
 bronze/  the raw responses flattened, SteamID replaced by `author_pid` at ingestion, schema checked
     day_counts.parquet       one row per game, date window and filter setting (daily + weekly_valve)
     sample_reviews/          reviews of the daily samples, Parquet partitioned by appid and month
+    deep_reviews/            negatives of incident and alert days (raw/deep), same layout
 silver/  typed, deduplicated and checked, ready for analysis
     daily_series.parquet     game, day, n, positive, negative, share_neg, sample_n
     valve_weekly.parquet     game, week, totals with Valve's off-topic filter off and on, removed
+    valve_daily.parquet      the same by day, inside the weeks where Valve removed reviews
     reviews/                 sample reviews with cleaned text (no URLs, e-mails, @mentions), by appid
+    deep_reviews/            deep samples, same columns
 
 Privacy (README section 4): the SteamID never leaves this module; `hardware` (OS, CPU, GPU, RAM),
 Steam Deck playtime and developer replies are not kept (data minimisation); silver keeps only the
@@ -102,10 +105,13 @@ def _fetched(r: dict) -> datetime:
     return datetime.fromisoformat(r["fetched_at"])
 
 
+# day_total = reviews in the window the review was sampled from: the UTC day for the daily samples,
+# the six-hour window of negatives for the deep samples (window_label says which).
 SAMPLE_SCHEMA = pa.schema([
     ("appid", pa.int32()), ("month", pa.string()),
     ("review_id", pa.int64()), ("author_pid", pa.string()),
-    ("sample_day", pa.date32()), ("sample_rank", pa.int16()), ("day_total", pa.int32()),
+    ("sample_day", pa.date32()), ("window_label", pa.string()), ("sample_rank", pa.int16()),
+    ("day_total", pa.int32()),
     ("fetched_at", pa.timestamp("s", tz="UTC")),
     ("language", pa.string()), ("review", pa.string()),
     ("created", pa.timestamp("s", tz="UTC")), ("updated", pa.timestamp("s", tz="UTC")),
@@ -124,13 +130,15 @@ def _weighted(x) -> float | None:
 
 
 def sample_table(records: list[dict], salt: str, problems: list[str], name: str = "") -> pa.Table:
-    """Reviews of the records of one daily raw file as a bronze table. The SteamID is hashed here and dropped."""
+    """Reviews of the records of one raw file (daily or deep) as a bronze table.
+    The SteamID is hashed here and dropped."""
     rows = []
     for r in records:
         resp = r["body"]["response"]
-        day = date.fromisoformat(r["label"])
+        day = date.fromisoformat(r["label"][:10])
         start, end = r["params"]["date_range_start"], r["params"]["date_range_end"]
-        for rank, v in enumerate(resp.get("reviews", [])):
+        offset = r.get("page", 0) * r["params"]["num_per_page"]
+        for rank, v in enumerate(resp.get("reviews", []), start=offset):
             a = v.get("author") or {}
             if not a.get("steamid"):
                 problems.append(f"{r['appid']} {r['label']}: review {v.get('recommendationid')} without steamid")
@@ -141,7 +149,8 @@ def sample_table(records: list[dict], salt: str, problems: list[str], name: str 
                 "appid": r["appid"], "month": r["label"][:7],
                 "review_id": int(v["recommendationid"]) if v.get("recommendationid") else None,
                 "author_pid": pseudonymise(a["steamid"], salt) if a.get("steamid") else None,
-                "sample_day": day, "sample_rank": rank, "day_total": resp.get("total_matching"),
+                "sample_day": day, "window_label": r["label"], "sample_rank": rank,
+                "day_total": resp.get("total_matching"),
                 "fetched_at": _fetched(r),
                 "language": v.get("language"), "review": v.get("review"),
                 "created": _ts(created), "updated": _ts(v.get("timestamp_updated")),
@@ -188,8 +197,13 @@ def count_rows(records: list[dict], source: str, problems: list[str]) -> list[di
     return rows
 
 
+def _write_reviews(table: pa.Table, dest: Path, appid: int) -> None:
+    ds.write_dataset(table, dest, format="parquet", partitioning=["appid", "month"], partitioning_flavor="hive",
+                     existing_data_behavior="delete_matching", basename_template=f"part-{appid}-{{i}}.parquet")
+
+
 def build_bronze(raw: Path, out: Path, salt: str, appids=None, log=print) -> list[str]:
-    """Flatten every raw file of raw/daily and raw/weekly_valve. Returns the problems found.
+    """Flatten every raw file (daily, weekly_valve, daily_valve, deep). Returns the problems found.
 
     Each file is read once, so counts and reviews agree even while the crawler is still appending."""
     problems: list[str] = []
@@ -201,14 +215,17 @@ def build_bronze(raw: Path, out: Path, salt: str, appids=None, log=print) -> lis
             records = list(read_raw(daily))
             counts += count_rows(records, "daily", problems)
             table = sample_table(records, salt, problems, daily.name)
-            ds.write_dataset(table, out / "bronze" / "sample_reviews", format="parquet",
-                             partitioning=["appid", "month"], partitioning_flavor="hive",
-                             existing_data_behavior="delete_matching",
-                             basename_template=f"part-{appid}-{{i}}.parquet")
+            _write_reviews(table, out / "bronze" / "sample_reviews", appid)
             log(f"{appid}: {table.num_rows:,} sample reviews")
-        weekly = raw / "weekly_valve" / f"{appid}.jsonl"
-        if weekly.exists():
-            counts += count_rows(list(read_raw(weekly)), "weekly_valve", problems)
+        for source in ("weekly_valve", "daily_valve"):
+            path = raw / source / f"{appid}.jsonl"
+            if path.exists():
+                counts += count_rows(list(read_raw(path)), source, problems)
+        deep = raw / "deep" / f"{appid}.jsonl"
+        if deep.exists():
+            table = sample_table(list(read_raw(deep)), salt, problems, f"deep/{deep.name}")
+            _write_reviews(table, out / "bronze" / "deep_reviews", appid)
+            log(f"{appid}: {table.num_rows:,} deep reviews (negatives of incident and alert days)")
     if counts:
         c = pd.DataFrame(counts)
         for col in ["total_reviews", "total_positive", "total_negative", "total_matching", "review_score"]:
@@ -250,53 +267,66 @@ def build_silver(out: Path, log=print) -> list[str]:
     series.to_parquet(out / "silver" / "daily_series.parquet", index=False)
     log(f"daily_series: {len(series):,} game-days, {series.n.sum():,} reviews")
 
-    # Valve's off-topic filter by week: totals with the filter off (0) and on (1), fetched back to back
-    w = counts[counts.source == "weekly_valve"]
-    if len(w):
+    # Valve's off-topic filter: totals with the filter off (0) and on (1), fetched back to back
+    for source, key, name in (("weekly_valve", "week", "valve_weekly"), ("daily_valve", "day", "valve_daily")):
+        w = counts[counts.source == source]
+        if not len(w):
+            continue
         p = w.pivot_table(index=["appid", "label"], columns="offtopic_filter",
                           values=["total_reviews", "total_negative"], aggfunc="last")
+        if ("total_reviews", 1) not in p.columns:
+            continue
         valve = pd.DataFrame({
             "n_all": p[("total_reviews", 0)], "n_filtered": p[("total_reviews", 1)],
             "neg_all": p[("total_negative", 0)], "neg_filtered": p[("total_negative", 1)],
-        }).reset_index().rename(columns={"label": "week"})
-        valve["week"] = pd.to_datetime(valve.week)
+        }).reset_index().rename(columns={"label": key})
+        valve[key] = pd.to_datetime(valve[key])
         valve["game"] = valve.appid.map(ALL_GAMES).astype("string")
         valve["removed"] = valve.n_all - valve.n_filtered
-        valve.to_parquet(out / "silver" / "valve_weekly.parquet", index=False)
-        log(f"valve_weekly: {len(valve):,} weeks, {int((valve.removed > 0).sum())} with reviews removed")
+        valve.to_parquet(out / "silver" / f"{name}.parquet", index=False)
+        log(f"{name}: {len(valve):,} {key}s, {int((valve.removed > 0).sum())} with reviews removed")
 
-    # sample reviews: dedup, cleaned text only, derived columns
-    src = out / "bronze" / "sample_reviews"
-    if src.exists():
+    # sample reviews and deep samples: dedup, cleaned text only, derived columns
+    for bronze_name, silver_name in (("sample_reviews", "reviews"), ("deep_reviews", "deep_reviews")):
+        src = out / "bronze" / bronze_name
+        if not src.exists():
+            continue
         dataset = ds.dataset(src, format="parquet", partitioning="hive")
         appids = sorted({int(x) for x in dataset.to_table(columns=["appid"]).column("appid").to_pylist()})
         for appid in appids:
             r = dataset.to_table(filter=ds.field("appid") == appid).to_pandas()
             before = len(r)
-            expected = int(series.loc[series.appid == appid, "sample_n"].sum())
-            if before != expected:
-                problems.append(f"{appid}: {before:,} sample reviews in bronze but {expected:,} in the daily pages")
+            if bronze_name == "sample_reviews":
+                expected = int(series.loc[series.appid == appid, "sample_n"].sum())
+                if before != expected:
+                    problems.append(f"{appid}: {before:,} sample reviews in bronze but {expected:,} in the daily pages")
             r = r.sort_values("fetched_at").drop_duplicates("review_id", keep="last")
             if len(r) < before:
-                problems.append(f"{appid}: {before - len(r)} duplicated review ids dropped")
-            text = r.pop("review").astype("string")
-            r["review_clean"] = text.map(clean_text, na_action="ignore").astype("string")
-            r["text_len"] = text.str.len().astype("Int32")
-            r["is_short"] = (r.review_clean.str.len() < 20).astype("boolean")
-            r["symbol_share"] = (text.str.count(r"[^\w\s]") / r.text_len.clip(lower=1)).astype("Float32")
-            r["edited"] = (r.updated - r.created).dt.total_seconds() > 60
-            r["language"] = r.language.astype("category")
-            r = r.drop(columns=["month"]).sort_values("created").reset_index(drop=True)
-            dest = out / "silver" / "reviews" / f"appid={appid}"
+                problems.append(f"{appid} {silver_name}: {before - len(r)} duplicated review ids dropped")
+            r = _silver_reviews(r)
+            dest = out / "silver" / silver_name / f"appid={appid}"
             dest.mkdir(parents=True, exist_ok=True)
             r.drop(columns=["appid"]).to_parquet(dest / "part-0.parquet", index=False)
-            log(f"{appid}: {len(r):,} silver reviews")
+            log(f"{appid}: {len(r):,} silver {silver_name.replace('_', ' ')}")
     return problems
 
 
-def read_silver_reviews(out: Path, columns=None) -> pd.DataFrame:
-    """All silver reviews, with `appid` restored from the partition folders."""
-    return ds.dataset(out / "silver" / "reviews", format="parquet", partitioning="hive").to_table(columns=columns).to_pandas()
+def _silver_reviews(r: pd.DataFrame) -> pd.DataFrame:
+    """Cleaned text only (the raw text is dropped) and the derived columns used downstream."""
+    text = r.pop("review").astype("string")
+    r["review_clean"] = text.map(clean_text, na_action="ignore").astype("string")
+    r["text_len"] = text.str.len().astype("Int32")
+    r["is_short"] = (r.review_clean.str.len() < 20).astype("boolean")
+    r["symbol_share"] = (text.str.count(r"[^\w\s]") / r.text_len.clip(lower=1)).astype("Float32")
+    r["edited"] = (r.updated - r.created).dt.total_seconds() > 60
+    r["language"] = r.language.astype("category")
+    return r.drop(columns=["month"]).sort_values("created").reset_index(drop=True)
+
+
+def read_silver_reviews(out: Path, columns=None, name: str = "reviews") -> pd.DataFrame:
+    """Silver reviews (name="reviews": daily samples; "deep_reviews": negatives of incident and alert
+    days), with `appid` restored from the partition folders."""
+    return ds.dataset(out / "silver" / name, format="parquet", partitioning="hive").to_table(columns=columns).to_pandas()
 
 
 def main(argv: list[str] | None = None) -> None:

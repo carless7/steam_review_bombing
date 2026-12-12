@@ -42,13 +42,15 @@ class FakeAPI:
             return self.script.pop(0)
         s, e = params["date_range_start"], params["date_range_end"]
         inside = [(i, t) for i, t in enumerate(self.times) if s <= t <= e
-                  and not (params["filter_offtopic_activity"] == 1 and i % 10 == 0)]
+                  and not (params["filter_offtopic_activity"] == 1 and i % 10 == 0)
+                  and not (params.get("review_type") == 2 and i % 3 != 0)]   # every 3rd review is negative
         inside.sort(key=lambda x: -x[1])                       # most recent first
-        page = inside[:params["num_per_page"]]
-        reviews = [{"recommendationid": str(i), "timestamp_created": t} for i, t in page]
+        offset = 0 if params.get("cursor", "*") == "*" else int(params["cursor"])
+        page = inside[offset:offset + params["num_per_page"]]
+        reviews = [{"recommendationid": str(i), "timestamp_created": t, "voted_up": i % 3 != 0} for i, t in page]
         return FakeResponse(200, {"response": {
             "query_summary": {"num_reviews": len(page), "total_reviews": len(inside)},
-            "total_matching": len(inside), "reviews": reviews, "cursor": "AoJ"}})
+            "total_matching": len(inside), "reviews": reviews, "cursor": str(offset + len(page))}})
 
 
 def client(api, waits=None):
@@ -141,6 +143,35 @@ class CrawlTests(unittest.TestCase):
         self.assertEqual(c["reviews_in_days"], 165)
         self.assertEqual(c["reviews_stored"], 112)               # 4 days x 3 + 100 on 3 May
         self.assertEqual((c["reviews_outside_their_day"], c["pages_shorter_than_expected"]), (0, 0))
+
+    def test_hour_windows_cover_the_day(self):
+        w = crawl.hour_windows(date(2024, 5, 4))
+        self.assertEqual([x[2] for x in w], ["2024-05-04T00", "2024-05-04T06", "2024-05-04T12", "2024-05-04T18"])
+        self.assertEqual((w[0][0], w[-1][1]), (ts(2024, 5, 4), ts(2024, 5, 5) - 1))
+
+    def test_deep_pages_follow_the_cursor_and_resume(self):
+        # 750 reviews between 00:00 and 06:00 on 4 May -> 250 negatives in the first six-hour window
+        api = FakeAPI([ts(2024, 5, 4) + 20 * i for i in range(750)])
+        path = self.tmp / "deep" / "1.jsonl"
+        windows = crawl.hour_windows(date(2024, 5, 4))
+        crawl.crawl_pages(client(api), 1, windows, path, max_pages=2, log=lambda m: None)
+        first = [r for r in crawl.read_raw(path) if r["label"] == "2024-05-04T00"]
+        self.assertEqual([len(r["body"]["response"]["reviews"]) for r in first], [100, 100])
+        self.assertTrue(all(not v["voted_up"] for r in first for v in r["body"]["response"]["reviews"]))
+        calls = len(api.calls)
+        crawl.crawl_pages(client(api), 1, windows, path, max_pages=2, log=lambda m: None)
+        self.assertEqual(len(api.calls), calls)                 # nothing left to do
+        crawl.crawl_pages(client(api), 1, windows, path, max_pages=5, log=lambda m: None)
+        first = [r for r in crawl.read_raw(path) if r["label"] == "2024-05-04T00"]
+        self.assertEqual([len(r["body"]["response"]["reviews"]) for r in first], [100, 100, 50])   # short page: stop
+        ids = [v["recommendationid"] for r in first for v in r["body"]["response"]["reviews"]]
+        self.assertEqual(len(ids), len(set(ids)))
+
+    def test_valve_weeks(self):
+        path = self.tmp / "weekly_valve" / "1.jsonl"
+        weeks = crawl.week_windows(date(2024, 5, 1), date(2024, 5, 14))
+        crawl.crawl_windows(client(self.api), 1, weeks, path, offtopic=(0, 1), num_per_page=1, log=lambda m: None)
+        self.assertEqual(crawl.valve_weeks(path), [(date(2024, 5, 1), date(2024, 5, 7), 17)])
 
     def test_first_review_day(self):
         api = FakeAPI([ts(2016, 8, 12, 17), ts(2016, 8, 13, 3), ts(2020, 1, 1)])
