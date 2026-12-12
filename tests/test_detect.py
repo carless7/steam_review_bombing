@@ -82,6 +82,16 @@ class DetectorTests(unittest.TestCase):
         self.assertTrue(det.z_neg[:21].isna().all())       # fewer than 21 baseline days: no z
         self.assertFalse(det.alert[:21].any())
 
+    def test_gaps_use_calendar_days(self):
+        s = put(make(1, days=200), 170, 3000, 1500)
+        gapped = s.drop(index=range(60, 120))                      # crawled in two windows
+        det = detect.detect(gapped).set_index("day")
+        alone = detect.detect(s.loc[120:].reset_index(drop=True)).set_index("day")
+        self.assertEqual(len(det), 140)                             # only observed days come back
+        self.assertTrue(det.z_neg.loc[s.day[120]:s.day[140]].isna().all())   # < 21 days of data after the gap
+        pd.testing.assert_series_equal(det.z_neg.loc[s.day[120]:], alone.z_neg)   # nothing from before the gap
+        self.assertTrue(det.alert.loc[s.day[170]])
+
     def test_iqr_and_share_rules_run(self):
         s = put(make(1), 60, 3000, 1500)
         for rule in ("iqr", "share"):

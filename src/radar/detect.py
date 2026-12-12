@@ -70,18 +70,22 @@ def _residuals(base: np.ndarray, bdow: np.ndarray, yt: float, dt: int, weekday: 
 
 
 def causal_stats(y: np.ndarray, dow: np.ndarray, cfg: Config) -> pd.DataFrame:
-    """For every day i, statistics of the residual of y[i] against y[i-window:i] (never later days).
+    """For every day i of a calendar-complete series (missing days = NaN), statistics of the residual
+    of y[i] against the days with data among y[i-window:i] (never later days).
 
-    Columns: base_days, r (residual of day i), med, mad, q1, q3 (of the baseline residuals).
-    Days with fewer than cfg.min_days baseline days get NaN."""
+    Columns: base_days (days with data in the window), r (residual of day i), med, mad, q1, q3 (of the
+    baseline residuals). Days with fewer than cfg.min_days baseline days, or without data, get NaN."""
     n = len(y)
     out = np.full((n, 5), np.nan)
-    base_days = np.minimum(np.arange(n), cfg.window)
+    base_days = np.zeros(n, dtype=int)
     for i in range(n):
         lo = max(0, i - cfg.window)
-        if i - lo < cfg.min_days:
+        b, bd = y[lo:i], dow[lo:i]
+        ok = ~np.isnan(b)
+        base_days[i] = int(ok.sum())
+        if base_days[i] < cfg.min_days or np.isnan(y[i]):
             continue
-        rb, rt = _residuals(y[lo:i], dow[lo:i], y[i], dow[i], cfg.weekday)
+        rb, rt = _residuals(b[ok], bd[ok], y[i], dow[i], cfg.weekday)
         med = np.median(rb)
         q1, q3 = np.percentile(rb, [25, 75])
         out[i] = (rt, med, np.median(np.abs(rb - med)), q1, q3)
@@ -112,12 +116,17 @@ def _share_baseline(share: np.ndarray, cfg: Config) -> tuple[np.ndarray, np.ndar
 def detect(series: pd.DataFrame, cfg: Config = PRIMARY) -> pd.DataFrame:
     """Replay the history of every game day by day.
 
-    `series` needs appid, day, n, negative (one row per game and UTC day, no gaps), as in
-    silver/daily_series.parquet. Returns one row per game and day with the scores and flags:
-    raw_alert (rule fired), storewide (store-wide day), alert (final), alert_cold (cold-start rule)."""
+    `series` needs appid, day, n, negative (one row per game and UTC day), as in
+    silver/daily_series.parquet. Games crawled in separate windows may have gaps: the baseline is
+    always the 28 calendar days before t, so days on the other side of a gap never enter it.
+    Returns one row per game and observed day with the scores and flags: raw_alert (rule fired),
+    storewide (store-wide day), alert (final), alert_cold (cold-start rule)."""
     parts = []
     for appid, g in series.sort_values(["appid", "day"]).groupby("appid", sort=False):
-        g = g[["appid", "day", "n", "negative"]].reset_index(drop=True)
+        g = g[["day", "n", "negative"]]
+        g = pd.DataFrame({"day": pd.date_range(g.day.min(), g.day.max())}).merge(g, on="day", how="left")
+        g.insert(0, "appid", appid)
+        g["observed"] = g.n.notna()
         g["share_neg"] = g.negative / g.n.where(g.n > 0)
         dow = g.day.dt.dayofweek.to_numpy()
         neg = causal_stats(np.log1p(g.negative.to_numpy(float)), dow, cfg)
@@ -141,7 +150,9 @@ def detect(series: pd.DataFrame, cfg: Config = PRIMARY) -> pd.DataFrame:
             raise ValueError(f"unknown rule {cfg.rule}")
         g["raw_alert"] = (warm & fired & (g.share_neg > g.share_med.fillna(0))
                           & (g.negative >= cfg.min_neg)).astype(bool)
-        g["alert_cold"] = (~warm & (g.share_neg >= cfg.cold_share) & (g.n >= cfg.cold_min_n)).astype(bool)
+        g["alert_cold"] = (g.observed & ~warm & (g.share_neg >= cfg.cold_share) & (g.n >= cfg.cold_min_n)).astype(bool)
+        g = g[g.observed].drop(columns="observed").reset_index(drop=True)
+        g["n"], g["negative"] = g.n.astype("int64"), g.negative.astype("int64")
         parts.append(g)
     det = pd.concat(parts, ignore_index=True)
 
@@ -197,7 +208,8 @@ def evaluate(det: pd.DataFrame, incidents: pd.DataFrame, cfg: Config = PRIMARY) 
         g = det[det.appid == inc.appid].set_index("day")
         S, E = inc.start_day, inc.end_day
         row = {"incident_id": inc.incident_id, "appid": inc.appid, "start_day": S, "end_day": E,
-               "topic_type": inc.get("topic_type"), "launch": inc.launch}
+               "topic_type": inc.get("topic_type"), "source_type": inc.get("source_type", "news"),
+               "launch": inc.launch}
         if S not in g.index:
             rows.append(row | {"group": "no data"})
             continue
@@ -211,7 +223,7 @@ def evaluate(det: pd.DataFrame, incidents: pd.DataFrame, cfg: Config = PRIMARY) 
                 "peak_z_neg": span.z_neg.max(), "peak_negative": int(span.negative.max()),
                 "share_of_days_flagged": float(flag.loc[S:E].mean())}
         rows.append(row)
-    per = pd.DataFrame(rows, columns=["incident_id", "appid", "start_day", "end_day", "topic_type", "launch",
+    per = pd.DataFrame(rows, columns=["incident_id", "appid", "start_day", "end_day", "topic_type", "source_type", "launch",
                                       "group", "detected", "delay_days", "peak_z_neg", "peak_negative",
                                       "share_of_days_flagged"])
     causal = per[per["group"] == "causal"]
@@ -297,7 +309,9 @@ def iforest_alerts(det: pd.DataFrame, features: pd.DataFrame, history: int = 90,
     d["log_median_reviews"] = np.log1p(d.median_reviews)
     d["iforest_score"] = np.nan
     d["alert_iforest"] = False
-    for appid, g in d.groupby("appid"):
+    # contiguous segments of days (games crawled in separate windows): the model never spans a gap
+    segment = (d.groupby("appid").day.diff() != pd.Timedelta(days=1)).cumsum()
+    for _, g in d.groupby(segment):
         X = g[IFOREST_FEATURES].to_numpy(float)
         ok = ~np.isnan(X).any(axis=1)
         idx = g.index.to_numpy()
