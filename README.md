@@ -126,6 +126,7 @@ params = {"appid": appid, "cursor": cursor, "num_per_page": 100,
 - Outside Colab, run from the repository root with `src` on the path (PowerShell: `$env:PYTHONPATH = "src"`; bash: `export PYTHONPATH=src`):
   - tests: `python -m unittest discover -s tests -v`
   - crawl (resumable, plan §3): `python -m radar.crawl all --last 2026-12-11`; data goes to `$RADAR_DATA`, the Drive folder in Colab, or `./data`.
+  - raw → bronze → silver: `python -m radar.clean` (needs the team salt in `$STEAM_SALT` or `salt.txt` next to the data folder; never a new one).
 
 ## 7. Course material (`resources/`, not in git)
 

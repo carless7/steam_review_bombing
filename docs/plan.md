@@ -46,8 +46,8 @@ Tracks (proposed, swap if you prefer): **A Carles** (data and detector), **B Mat
 - Every line of a raw file is one API response **as received**, plus the request and the fetch time. Files are append-only and resumable: a window already in the file is skipped.
 - First review day of each game: binary search on `total_matching` with date windows (no hard-coded release dates; Baldur's Gate 3 has early-access reviews from 2020).
 - Polite: 1 s between calls, `allow_redirects=False`, any redirect is an error, 429 → wait 30 s × attempt.
-- Bronze (Sun): Parquet by `appid` and month, `author_pid = sha256(f"{SALT}:{steamid}")[:16]` at ingestion, schema check. Silver: `daily_series` (game, day, n, positive, negative, n_valve_filter) and `reviews_sample`.
-- **Limits we accept and declare:** the 100 reviews of a day are its **last** 100 (biased to the end of the UTC day on big days, the same procedure every day); the vote is the vote **now**.
+- Bronze (`02_clean`, `radar/clean.py`): `day_counts.parquet` and `sample_reviews/` (Parquet by `appid` and month), `author_pid = sha256(f"{SALT}:{steamid}")[:16]` at ingestion, schema check; `hardware`, Steam Deck playtime and developer replies dropped. Silver: `daily_series.parquet` (game, day, n, positive, negative, share_neg, sample_n), `valve_weekly.parquet` (totals with the filter off and on, `removed`) and `reviews/` (deduplicated, cleaned text only, `edited`, `text_len`, `is_short`, `symbol_share`).
+- **Limits we accept and declare:** the 100 reviews of a day are its **last** 100 (biased to the end of the UTC day on big days, the same procedure every day); every day gives at most 100 reviews, so **shares estimated from the sample must be weighted by `day_total / sample_n`** (exact shares come from the daily series); the vote is the vote **now** (about a quarter of the HD2 sample reviews were edited after writing, smoke test of 12 Dec).
 
 ## 4. Bomb detector (pre-registered)
 
