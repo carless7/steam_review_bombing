@@ -1,0 +1,145 @@
+# Implementation plan · deliverable 2
+
+Approved on Sat 12 Dec 2026. The open questions were decided the same day (section 2). **If you disagree with a decision, say so in the group before the day it is used** (column "used from"); otherwise it stands. Anything that changes later goes to `docs/issues.md` with the date and the reason.
+
+Read this after the README. The proposal (sections 1–7 of `docs/proposal.ipynb`) is still what we promised: nothing here changes a goal or a target, only how we reach them.
+
+## 1. What changed after checking the API (12 Dec)
+
+`IUserReviewsService/GetAppReviews/v1` has date filters, documented on the Steamworks page of the method: `date_range_start` and `date_range_end` (Unix seconds, on the **creation** time of the review, both needed, both ends inclusive), plus `date_range_exclude`, `playtime_min_hours` and `playtime_max_hours`. The page does not say whether they work with the cursor, so we tested it (probe of 12 Dec; the numbers below are not yet from a saved notebook output and must be reproduced in `01_ingest` before they are quoted anywhere):
+
+- With `filter=1` (recent), a date window and the cursor, every page stays inside the window, sorted, without overlaps. Plain query parameters and `input_json` give the same result.
+- `query_summary` returns `total_reviews`, `total_positive` and `total_negative` **for the window**. Helldivers 2 on 4 May 2024: 88,584 reviews, 38,174 negative; on 20 Apr 2024: 1,927 and 326. **One call gives one exact day of the series.**
+- `num_per_page=0` returns the default 20 reviews, so count-only calls use `num_per_page=1`.
+- Valve's filter: Cities: Skylines II 97,412 → 95,789 and Cyberpunk 2077 1,027,149 → 1,019,486 with the filter on; Helldivers 2, 3–6 May 2024, gives 347,209 with and without it: Valve did not flag the PSN bomb.
+- `playtime_max_hours=1`: 609 Helldivers 2 reviews on 4 May 2024 were written with ≤ 1 h played.
+- Surprise: the Helldivers 2 reviews of 4 May 2024 are 57 % positive **today**. The API returns the current vote, so votes changed after Sony's reversal can hide part of the bomb. To measure with `timestamp_updated` (issue logged).
+
+## 2. Decisions
+
+| # | Decision | Why | Used from |
+|---|---|---|---|
+| D1 | **Ingestion = daily series + samples** instead of the full history: one call per game and UTC day with `num_per_page=100` (exact daily totals and negatives + up to 100 reviews of the day), plus deep samples of negatives on incident and flagged days (section 3) | ≈ 11,600 calls (one night) instead of ≈ 40,600 (11+ h); the series is exact, which is what the detector needs | 12 Dec |
+| D2 | **Valve's filter compared over the full history**, by weeks, then day by day where a week differs | Cheap with counts; gives the exact days Valve removed (weak ground truth for on/off-topic). The proposal only promised "around incidents": this is more, not less | 12 Dec |
+| D3 | **Up to 5 extra games**, crawled only in a window around a documented post-launch bomb: Borderlands 2, Firewatch, Total War: Rome II, GTA V, Metro 2033 Redux (candidates; one enters the incident list only if track B finds a source) | The six games have few post-launch incidents; the detection goal needs ≥ 10 | 12 Dec |
+| D4 | **Launch incidents are evaluated separately** (Overwatch 2 Aug 2023, Cities: Skylines II Oct 2023, Cyberpunk 2077 Dec 2020, No Man's Sky Aug 2016) with a cold-start rule, and are not counted in the causal recall | A causal detector has no 28 past days at launch; mixing them would hide what the detector can do. They are still reported | 14 Dec |
+| D5 | **Detector constants fixed now** (section 4), not tuned on the incidents; other thresholds and rules are reported as a sensitivity analysis | "Incident list fixed before tuning": with no tuning, the evaluation is honest | 14 Dec |
+| D6 | **Evaluation definitions fixed now** (section 4): detected, delay, recall per incident, precision by hand with a sampling rule if there are more than 150 alert episodes | The proposal promises hand-checked precision on every flagged day; over 11,600 game-days that may be impossible, so the fallback is decided before seeing results | 14 Dec |
+| D7 | **Topic labels:** `about_game` (yes/no) + one topic out of 8 (section 5); the 300 hand labels are frozen before the LLM is evaluated | One scheme for hand labels, LLM and keywords | 13 Dec |
+| D8 | **Vote model:** `num_reviews`, `votes_up`, `votes_funny`, `weighted_vote_score`, `comment_count`, `refunded` and edits go to the **leaky** set, next to `playtime_forever`, `playtime_last_two_weeks` and `last_played` | All are measured at crawl time, after the review. The proposal named "number of games reviewed" as a feature: we report it in both sets and explain the change in 8.3 | 13 Dec |
+| D9 | **RAG:** multilingual embeddings (`paraphrase-multilingual-MiniLM-L12-v2`), hybrid BM25 + dense with RRF as the primary method, 30 answerable + 10 unanswerable questions | Class used an English-only model; 26–29 languages per game | 15 Dec |
+| D10 | **Privacy release has no review text, no `review_id`, no exact time and no author hash** | Any of them links back to the public review and its author | 15 Dec |
+| D11 | **Cut:** the players-online collector (5 days of data cannot answer research question 4; explained in 8.3) and the dashboard beyond notebook figures | Time | 12 Dec |
+| D12 | **Logistics:** tonight's crawl runs on Carles's laptop into `data/raw/` (gitignored), is uploaded to `MyDrive/BigData/data/raw/` on Sunday and then deleted locally; push to `origin/main` after each step; repo docs in English; **incident list frozen on Sun 13 Dec 20:00** (its git commit is the proof) | Raw pages hold SteamIDs: only our private Drive keeps them | 12 Dec |
+
+Tracks (proposed, swap if you prefer): **A Carles** (data and detector), **B Matias** (text and LLMs), **C Oriol** (models and privacy).
+
+## 3. Ingestion
+
+| Job | What | Calls (approx.) | Raw file |
+|---|---|---|---|
+| `daily` | Six core games, every UTC day from the first review to 11 Dec 2026, off-topic reviews **included**, `num_per_page=100` | 11,628 game-days | `raw/daily/<appid>.jsonl` |
+| `daily` (extra) | Candidate games of D3, one window each | ≈ 1,400 | same |
+| `weekly_valve` | Six core games, every week, filter off and on back to back, `num_per_page=1` | ≈ 3,300 | `raw/weekly_valve/<appid>.jsonl` |
+| `deep` (Mon) | Incident and flagged days: up to 5 pages of negatives (`review_type=2`) from each of 4 six-hour windows | hundreds | `raw/deep/<appid>.jsonl` |
+
+- Every line of a raw file is one API response **as received**, plus the request and the fetch time. Files are append-only and resumable: a window already in the file is skipped.
+- First review day of each game: binary search on `total_matching` with date windows (no hard-coded release dates; Baldur's Gate 3 has early-access reviews from 2020).
+- Polite: 1 s between calls, `allow_redirects=False`, any redirect is an error, 429 → wait 30 s × attempt.
+- Bronze (Sun): Parquet by `appid` and month, `author_pid = sha256(f"{SALT}:{steamid}")[:16]` at ingestion, schema check. Silver: `daily_series` (game, day, n, positive, negative, n_valve_filter) and `reviews_sample`.
+- **Limits we accept and declare:** the 100 reviews of a day are its **last** 100 (biased to the end of the UTC day on big days, the same procedure every day); the vote is the vote **now**.
+
+## 4. Bomb detector (pre-registered)
+
+**Series** per game and UTC day: `n_t`, `neg_t`, `share_t = neg_t / n_t`.
+
+**Primary detector** (robust z, session 1):
+1. Baseline = the 28 days before `t` (needs ≥ 21 days with data; otherwise the day is "cold start").
+2. `y = log1p(neg)`. Day-of-week term: `w_d` = median of `y` over the baseline days with the weekday of `t` minus the median over all 28 days; residuals `r = y − w_dow`.
+3. `z_neg = 0.6745 · (r_t − median(r_base)) / max(MAD(r_base), 0.1)`.
+4. Alert if `z_neg > 3.5` **and** `share_t > median(share_base)` (not a positive-volume burst) **and** `neg_t ≥ 20`.
+5. **Store-wide discount:** `z_tot` is computed the same way on `log1p(n)` for every game. If at least half of the other games with data that day (minimum 2) have `z_tot > 3.5`, the alert is suppressed (sales, Steam Awards).
+6. Consecutive alert days form one **episode**.
+
+**Cold start** (launch incidents, D4): fewer than 21 baseline days → alert if `share_t ≥ 0.5` and `n_t ≥ 200`.
+
+**Variants for the sensitivity table** (not used to choose the primary): thresholds 2.5 / 3 / 3.5 / 4 / 5; IQR rule (`neg_t > Q3 + 1.5·IQR` of the weekday-adjusted baseline); share-only rule; without the weekday term; without the store-wide discount; Isolation Forest on daily reviewer features (share of the day sample with < 1 h at review, share in languages under 1 % of the baseline, share of duplicated negative texts, median `num_reviews`, `log1p(neg)`, `share`), `IsolationForest(n_estimators=200, contamination=0.02, random_state=42)` refitted every 7 days on the previous 90 days, alert if `predict == -1` and `neg_t ≥ 20`.
+
+**Evaluation:**
+- Incident = game, start day `S`, end day `E` (default `S + 2`), on/off-topic, launch flag, source URL (`labels/incidents.csv`, frozen D12).
+- **Detected** if an alert day falls in `[S − 1, S + 1]` (within 48 h; `S − 1` allows for news dated a day late). **Delay** = first alert day − `S`.
+- **Recall** = detected / incidents, over non-launch incidents with ≥ 21 baseline days; per incident: detected, delay, peak `z_neg`, share of `[S, E]` flagged. Target ≥ 80 % (unchanged).
+- **Precision** per episode and per day: "incident" if it overlaps `[S − 1, E + 1]`; otherwise checked by hand (daily plot, 20 negative reviews of the day, the game's Steam news) as "explained" (launch, update, DLC, sale, free weekend, store event, controversy not in the list) or "unexplained". Report `precision_bomb = incident / all` and `precision_event = (incident + explained) / all`.
+- If there are more than 150 episodes: all episodes within ±30 days of an incident + 100 random others (seed 42), with a 95 % Wilson interval.
+- The detector is run on the full series **only after** the incident list is frozen. A change after the first run is logged in `issues.md`, and both results are reported.
+
+## 5. Topic labels and on/off-topic
+
+**Scheme** (`docs/plan.md` is the labelling guide):
+- `about_game`: **yes** if the complaint is about playing the game (gameplay, performance, bugs, servers, content, price or monetisation of the game itself); **no** if it is about something outside it (publisher or company decisions, account requirements of another platform, exclusivity of another game, politics, DMCA, protests).
+- `topic` (one): `performance` (fps, stutter, crashes, optimisation) · `bugs` (glitches, broken features, save loss) · `servers` (connection, matchmaking, queues) · `price_monetisation` (price, microtransactions, battle pass, pay to win, DLC) · `account_drm` (login, launcher, PSN/Battle.net, anti-cheat, DRM) · `publisher_external` (company decisions, politics, exclusivity, region locks) · `content_design` (gameplay, balance, story, missing content) · `other` (jokes, memes, empty, unclear).
+- A review can be `account_drm` with `about_game = no` (the PSN case): the two questions are separate.
+
+**Hand labels:** 300 negative reviews, seed 42: 150 from incident windows and 150 at random from the daily samples, natural language mix. Languages we cannot read are translated by the local chat model for reading only; the label is ours and `translated = true` is recorded. 50 of the 300 are labelled independently by B and C → Cohen's κ for both questions. File `labels/topics_hand.csv`: `review_id, appid, labeler, about_game, topic, translated` (no text, no author fields).
+
+**Models:** decision model `tev1:0.8b` (Ollama `/v1/systemone`, session 2 Part 5) with one `noul` and one `choice` question whose option descriptions are the definitions above. The option wording is frozen before the 300 labels are compared; it may only be iterated on a separate dev set of 30 reviews. Keyword baseline of §5.2.13 (first matching topic in its order, else `other`). Optional comparison: `granite4:3b` with `chat_json`, temperature 0. Model versions are recorded with `ollama show`.
+
+**Metrics:** macro-F1 over the 8 topics (argmax, no threshold) for decision model vs keywords, overall and split into English/Spanish vs other languages; accuracy and κ for `about_game`. The auto-accept threshold is a policy: coverage/accuracy curve as in session 2 Exercise 6, operating point at ≥ 90 % accuracy on the automated reviews.
+
+**On/off-topic of a burst:** negatives of the burst's days (deep sample, ≤ 500); off-topic if ≥ 50 % have `about_game = no`. Ground truth: the incident list (from sources), Valve's removed days (D2) and a hand label for alert episodes outside incidents (set during the precision check). Agreement and Cohen's κ; target ≥ 80 % agreement (unchanged).
+
+## 6. Review Q&A (RAG)
+
+- Corpus: deep samples + 50,000 random reviews from the daily samples, six core games, ≥ 20 characters, cleaned of URLs, @mentions, e-mails and profile links. One review = one chunk; reviews over 1,000 characters split with the recursive chunker of session 2.
+- Embeddings `paraphrase-multilingual-MiniLM-L12-v2`, computed once and stored; ChromaDB persistent in Drive; BM25 (`rank_bm25`) and RRF as in session 2.
+- Answers: `granite4:3b`, temperature 0, answer only from the retrieved reviews, cite `[review_id]`, "I don't know" otherwise.
+- Test set, written by B **before** the index is queried: 30 questions, each from one review (source `review_id` recorded) + 10 questions the corpus cannot answer. Primary metric: hit@5 of the hybrid method on the source review (target ≥ 0.8); also dense and BM25 alone, and the refusal rate on the 10.
+
+## 7. Vote model
+
+- Data: daily samples of the six core games. Target `voted_up`.
+- Time-based split: train = created before 1 Dec 2025, test = from 1 Dec 2025. Model choice with `TimeSeriesSplit(5)` on train; the test set is used once.
+- **Legal features** (known when the review is written): `log1p(playtime_at_review)`, `steam_purchase`, `received_for_free`, `written_during_early_access`, language (top 15 + other), game, `log1p(review length)`, weekday, days since the game's first review.
+- **Leaky features** (D8): `playtime_forever`, `playtime_last_two_weeks`, days from review to `last_played`, `num_reviews`, `votes_up`, `votes_funny`, `weighted_vote_score`, `comment_count`, edited (`timestamp_updated > timestamp_created`), `refunded`.
+- Models: majority baseline (`DummyClassifier`), logistic regression in a `Pipeline`, `HistGradientBoostingClassifier`. Metric: ROC-AUC on the test set, legal vs legal + leaky.
+
+## 8. Privacy release
+
+- **DP daily counts** per game and day: total (ε = 0.5) and negatives (ε = 0.3), Laplace with scale 1/ε, rounded and clipped at 0 (post-processing); topic counts of flagged days with ε = 0.2. Sensitivity 1: one review per account and game, each review in one day (parallel composition across days, sequential across the three query types).
+- **Stated honestly:** the guarantee is ε = 1 per account and game; an account that reviewed k of our games has kε in total.
+- **Review-level table (k-anonymous):** game, month, language (rare languages → `other`), `voted_up`, playtime-at-review band, `num_reviews` band, purchase flags. k ≥ 5 on (game, month, language, both bands); classes below 5 are suppressed and the suppression rate is reported. No text, `review_id`, exact time or author hash (D10).
+- **Information loss:** relative error by day size (target < 10 % on days with > 100 reviews), uniqueness before/after as in §5.2.14, and recall of the detector on DP counts vs exact counts.
+- Laplace is implemented with numpy for teaching; production would use OpenDP (session 0, 7.4).
+
+## 9. Schedule
+
+| Day | A · data and detector (Carles) | B · text and LLMs (Matias) | C · models and privacy (Oriol) |
+|---|---|---|---|
+| **Sat 12** | Repo skeleton, crawler, live test, crawl runs overnight | — | — |
+| **Sun 13** | Upload raw to Drive; `02_clean`: bronze (hash) and silver; Valve weekly → daily diff | `labels/incidents.csv` with sources, **frozen 20:00**; sample of the 300 | `07_vote` on the proposal sample (30k) while the crawl runs |
+| **Mon 14** | `04_detector`: primary + replay + evaluation; `deep` crawl of incident and alert days | 300 hand labels (50 double with C); `05_labels` on Colab T4 | `07_vote` on silver + leakage experiment; `08_privacy` k-anonymous table |
+| **Tue 15** | Variants, Isolation Forest, store-wide discount; hand precision check (with C) | Topic F1; on/off-topic; `06_rag` | DP counts, information loss, detector on DP counts |
+| **Wed 16** | All: section 8 of `deliverable2.ipynb`, 8.3 from `issues.md`, "Use of generative AI" note, slides, rehearsal | | |
+| **Thu 17** | Delivery and talk | | |
+
+## 10. Risks and what we cut first
+
+| Risk | What we do |
+|---|---|
+| Fewer than 10 usable incidents | Extra games (D3); launch incidents reported apart (D4) |
+| Rate limit or API change during the crawl | Resumable crawl started on day 0; the daily series alone already saves the detector |
+| Too many flagged days to check by hand | Sampling rule fixed in advance (D6) |
+| Current votes and end-of-day samples | Declared as limitations; edits measured with `timestamp_updated` |
+| Colab GPU quota | Small decision model; labels computed once and saved to Drive |
+| Notebook conflicts | One owner per stage notebook; `deliverable2.ipynb` assembled on Wed |
+
+Cut order if late: (1) players collector (already cut), (2) dashboard polish, (3) hybrid/rerank in RAG → dense only, (4) RAG entirely, reported as not done, (5) Isolation Forest → robust z and IQR only, (6) fewer reviews for the LLM. **Never cut:** incident list + causal detector evaluated on it, vote model with the leakage experiment, privacy release.
+
+## 11. Rules for everyone
+
+- Same salt for the three of us (Colab secret `STEAM_SALT` or `MyDrive/BigData/salt.txt`); never in code, notebooks or the repo.
+- Raw pages only in the private Drive folder; never in git, never in a shared link.
+- Hand-label files: `review_id` + labels only.
+- Every number in the notebook, slides or talk comes from a saved notebook output.
+- Every problem goes to `docs/issues.md` the day it happens (date, what happened, what we changed).
+- One owner per stage notebook; code in `src/radar/`; commit messages in English, short and imperative.

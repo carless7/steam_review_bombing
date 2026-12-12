@@ -2,6 +2,8 @@
 
 This repository builds the project that our proposal described. To get up to speed, read this README, then `docs/digest.md` (the proposal on two pages, with every number) and `docs/proposal.ipynb` (the proposal we delivered on 3 Dec 2026). Sections 1–7 of the proposal are what we promised; this repository delivers it.
 
+**Then read `docs/plan.md`:** the implementation plan, schedule per track and the decisions D1–D12 taken on 12 Dec 2026 (they complete section 3 below). Problems go to `docs/issues.md`.
+
 - Course: Big Data Projects (Projecte Big Data, 103090-2627), MSc in Informatics Engineering, Universitat de Lleida.
 - Group of 3: Carles Sánchez, Matias Medina, Oriol Soldevila.
 - Proposal repository (read-only reference): https://github.com/TheSmuks/bigdata-proposal
@@ -137,7 +139,7 @@ deliverable2.ipynb        THE deliverable: the proposal (sections 1–7) + secti
 notebooks/                one notebook per stage (01_ingest, 02_clean, 03_explore, 04_detector, 05_labels, 06_rag, 07_vote, 08_privacy), each with one owner
 src/radar/                importable code used by the notebooks (crawl, clean, detect, labels, rag, vote, privacy)
 labels/                   incidents.csv (with a source URL per incident), hand labels (review_id + label only)
-docs/                     proposal.ipynb, digest.md, issues.md (log every problem the day it happens, for 8.3)
+docs/                     proposal.ipynb, digest.md, plan.md (plan and decisions), issues.md (log every problem the day it happens, for 8.3)
 resources/                course material (gitignored)
 data/                     local scratch only (gitignored)
 ```
