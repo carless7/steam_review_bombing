@@ -24,6 +24,7 @@ EXTRA_GAMES = {
     214950: ("Total War: ROME II", "2018-04-01", "2018-12-31"),
     271590: ("Grand Theft Auto V Legacy", "2017-01-01", "2017-09-30"),   # store name since 2025
     286690: ("Metro 2033 Redux", "2018-08-01", "2019-04-30"),
+    287390: ("Metro: Last Light Redux", "2018-08-01", "2019-04-30"),   # bombed with Metro 2033 Redux (Kotaku)
 }
 
 ALL_GAMES = {**CORE_GAMES, **{appid: name for appid, (name, _, _) in EXTRA_GAMES.items()}}
