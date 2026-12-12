@@ -26,6 +26,10 @@ class FakeResponse:
             raise ValueError("no JSON")
         return self._body
 
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise RuntimeError(self.status_code)
+
 
 class FakeAPI:
     """Reviews at given creation times; every 10th one is off-topic (removed when the filter is on)."""
@@ -178,6 +182,55 @@ class CrawlTests(unittest.TestCase):
         day = crawl.first_review_day(client(api), 7, last=date(2026, 12, 11))
         self.assertEqual(day, date(2016, 8, 12))
         self.assertLess(len(api.calls), 20)                      # binary search, not a scan
+
+
+class ValveScreenTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        # 3 reviews a day in May 2024, plus 200 on 10 May and 150 on 12 May; every 10th review is off-topic
+        times = [ts(2024, 5, d, h) for d in range(1, 32) for h in (1, 12, 23)]
+        times += [ts(2024, 5, 10, 6) + 30 * i for i in range(200)] + [ts(2024, 5, 12, 6) + 30 * i for i in range(150)]
+        self.api = FakeAPI(times)
+
+    def test_flagged_days_and_periods(self):
+        counter = crawl.RemovedCounter(client(self.api), 1, self.tmp / "valve_screen" / "1.jsonl")
+        days = crawl.flagged_days(counter, date(2010, 1, 1), date(2026, 12, 11))
+        self.assertEqual(sorted(days), [date(2024, 5, 10), date(2024, 5, 12)])
+        self.assertTrue(all(r >= 10 for r in days.values()))
+        self.assertLess(len(self.api.calls), 120)                     # halving, not a scan of 6,000 days
+        self.assertEqual(crawl.valve_periods(days), [])                # under 100 removed: not an incident
+        p = crawl.valve_periods(days, min_period=30)
+        self.assertEqual((p[0]["start"], p[0]["end"], p[0]["days_flagged"]), (date(2024, 5, 10), date(2024, 5, 12), 2))
+        self.assertEqual(crawl.valve_periods(days, max_gap=0, min_period=10)[0]["days_flagged"], 1)   # split by the gap
+        calls = len(self.api.calls)
+        again = crawl.RemovedCounter(client(self.api), 1, self.tmp / "valve_screen" / "1.jsonl")
+        self.assertEqual(crawl.flagged_days(again, date(2010, 1, 1), date(2026, 12, 11)), days)
+        self.assertEqual(len(self.api.calls), calls)                   # resumed from the stored calls
+
+    def test_universe_is_saved_once(self):
+        class SteamSpy:
+            calls = 0
+            def get(self, url, params=None, timeout=None):
+                SteamSpy.calls += 1
+                return FakeResponse(200, {"570": {"name": "Dota 2"}, "440": {"name": "Team Fortress 2"}})
+        games = crawl.screen_universe(self.tmp, session=SteamSpy(), log=lambda m: None, pause=0)
+        self.assertEqual((games[570], games[553850]), ("Dota 2", "Helldivers 2"))   # plus our own games
+        self.assertEqual(crawl.screen_universe(self.tmp, session=None, log=lambda m: None), games)
+        self.assertEqual(SteamSpy.calls, 3)                                          # one per SteamSpy list
+
+    def test_valve_windows_and_deep_days(self):
+        (self.tmp / "labels").mkdir()
+        (self.tmp / "labels" / "valve_periods.csv").write_text(
+            "appid,game,start_day,end_day,days_flagged,removed,removed_all_time\n"
+            "1,Fake,2024-05-10,2024-05-12,2,135,135\n553850,Helldivers 2,2024-05-03,2024-05-06,4,900,900\n",
+            encoding="utf-8")
+        crawl.job_valve_windows(client(self.api), self.tmp, date(2026, 12, 11), log=lambda m: None)
+        labels = [r["label"] for r in crawl.read_raw(self.tmp / "raw" / "daily" / "1.jsonl")]
+        self.assertEqual((labels[0], labels[-1], len(labels)), ("2024-01-11", "2024-06-11", 153))   # -120 .. +30 days
+        self.assertFalse((self.tmp / "raw" / "daily" / "553850.jsonl").exists())                    # core: full history already
+        deep = (self.tmp / "work" / "deep_days_valve.csv").read_text(encoding="utf-8").splitlines()
+        self.assertEqual(deep[1], "1,2024-05-09,1_20240510")                                     # S - 1 ...
+        self.assertEqual(len(deep) - 1, 5 + 6)                                                   # ... E + 1, at most 7 days
 
 
 if __name__ == "__main__":

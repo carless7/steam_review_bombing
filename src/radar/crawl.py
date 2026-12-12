@@ -25,7 +25,8 @@ from typing import Callable, Iterable, Iterator
 
 import requests
 
-from radar.config import CORE_GAMES, EXTRA_GAMES, data_dir
+from radar.config import (ALL_GAMES, CONTROL_GAMES, CORE_GAMES, EXTRA_GAMES, STEAMSPY_LISTS, VALVE_MAX_GAP,
+                          VALVE_MIN_DAY, VALVE_MIN_PERIOD, VALVE_WINDOW, LAST_DAY, data_dir)
 
 API = "https://api.steampowered.com/IUserReviewsService/GetAppReviews/v1/"
 BASE_PARAMS = {
@@ -249,6 +250,159 @@ def valve_weeks(path: Path) -> list[tuple[date, date, int]]:
     return out
 
 
+def windows_for_days(days: Iterable[date]) -> list[Window]:
+    """One daily window per date of an arbitrary set of days, in order."""
+    return [(utc_ts(d), utc_ts(d + timedelta(1)) - 1, d.isoformat()) for d in sorted(set(days))]
+
+
+# ---------------------------------------------------------------- Valve-flagged incidents (plan D13)
+
+STEAMSPY = "https://steamspy.com/api.php"
+
+
+def screen_universe(root: Path, session=None, log=print, pause: float = 2.0) -> dict[int, str]:
+    """The games to screen: SteamSpy's public top-100 lists plus every configured game. Saved once in
+    raw/valve_screen/universe.json (with the date and the source URLs), so the screen is reproducible."""
+    path = root / "raw" / "valve_screen" / "universe.json"
+    if path.exists():
+        return {int(a): n for a, n in json.loads(path.read_text(encoding="utf-8"))["games"].items()}
+    s = session or requests.Session()
+    games: dict[int, str] = {}
+    for name in STEAMSPY_LISTS:
+        r = s.get(STEAMSPY, params={"request": name}, timeout=60)
+        r.raise_for_status()
+        for appid, g in r.json().items():
+            games.setdefault(int(appid), (g or {}).get("name") or str(appid))
+        time.sleep(pause)
+    for appid, name in ALL_GAMES.items():
+        games.setdefault(appid, name)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"fetched_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                                "source": [f"{STEAMSPY}?request={n}" for n in STEAMSPY_LISTS],
+                                "games": {str(a): n for a, n in games.items()}}, indent=1, ensure_ascii=False),
+                    encoding="utf-8")
+    log(f"screen universe: {len(games)} games from SteamSpy {', '.join(STEAMSPY_LISTS)} + our own")
+    return games
+
+
+class RemovedCounter:
+    """Reviews Valve's off-topic filter removed in a date window: the total with the filter off minus
+    the total with it on, fetched back to back. Every call is stored in raw/valve_screen/<appid>.jsonl
+    and reused, so the screen is resumable."""
+
+    def __init__(self, client: Client, appid: int, path: Path):
+        self.client, self.appid, self.path = client, appid, path
+        path.parent.mkdir(parents=True, exist_ok=True)
+        repair_tail(path)
+        self.cache = {(r["label"], r["offtopic_filter"]): int(r["body"]["response"].get("total_matching") or 0)
+                      for r in read_raw(path)}
+
+    def total(self, first: date, last: date, off: int) -> int:
+        label = f"{first.isoformat()}..{last.isoformat()}"
+        if (label, off) not in self.cache:
+            params = window_params(self.appid, utc_ts(first), utc_ts(last + timedelta(1)) - 1, off, 1)
+            body = self.client.get(params)
+            record = {"appid": self.appid, "label": label, "offtopic_filter": off, "params": params,
+                      "fetched_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "body": body}
+            with self.path.open("a", encoding="utf-8", newline="\n") as f:
+                f.write(json.dumps(record, ensure_ascii=False) + "\n")
+            self.cache[(label, off)] = int(body["response"].get("total_matching") or 0)
+        return self.cache[(label, off)]
+
+    def removed(self, first: date, last: date) -> int:
+        return self.total(first, last, 0) - self.total(first, last, 1)
+
+
+def flagged_days(counter: RemovedCounter, first: date, last: date, min_day: int = VALVE_MIN_DAY) -> dict[date, int]:
+    """Days with at least `min_day` reviews removed, found by halving windows: a window with fewer
+    removed reviews than min_day cannot contain such a day, so it is not split further."""
+    out: dict[date, int] = {}
+    stack = [(first, last)]
+    while stack:
+        a, b = stack.pop()
+        r = counter.removed(a, b)
+        if r < min_day:
+            continue
+        if a == b:
+            out[a] = r
+            continue
+        mid = a + timedelta((b - a).days // 2)
+        stack += [(mid + timedelta(1), b), (a, mid)]
+    return dict(sorted(out.items()))
+
+
+def valve_periods(days: dict[date, int], max_gap: int = VALVE_MAX_GAP, min_period: int = VALVE_MIN_PERIOD) -> list[dict]:
+    """Flagged days with at most `max_gap` unflagged days between them form a period; periods with
+    fewer than `min_period` removed reviews are dropped (plan D13, fixed before the screen ran)."""
+    periods, cur = [], None
+    for d, r in sorted(days.items()):
+        if cur is not None and (d - cur["end"]).days <= max_gap + 1:
+            cur["end"], cur["removed"], cur["days_flagged"] = d, cur["removed"] + r, cur["days_flagged"] + 1
+        else:
+            if cur is not None:
+                periods.append(cur)
+            cur = {"start": d, "end": d, "removed": r, "days_flagged": 1}
+    if cur is not None:
+        periods.append(cur)
+    return [p for p in periods if p["removed"] >= min_period]
+
+
+def job_valve_screen(client, root, last, log=print):
+    """Screen every game of the universe for Valve-flagged periods -> labels/valve_periods.csv (in the data folder)."""
+    import csv
+    games = screen_universe(root, log=log)
+    rows = []
+    for i, (appid, name) in enumerate(games.items(), 1):
+        counter = RemovedCounter(client, appid, root / "raw" / "valve_screen" / f"{appid}.jsonl")
+        total = counter.removed(EPOCH, last)
+        if total >= VALVE_MIN_PERIOD:
+            periods = valve_periods(flagged_days(counter, EPOCH, last))
+            for p in periods:
+                rows.append({"appid": appid, "game": name, "start_day": p["start"].isoformat(),
+                             "end_day": p["end"].isoformat(), "days_flagged": p["days_flagged"],
+                             "removed": p["removed"], "removed_all_time": total})
+            log(f"  {name} ({appid}): {total:,} removed, {len(periods)} periods")
+        if i % 25 == 0:
+            log(f"  screened {i}/{len(games)} games")
+    out = root / "labels" / "valve_periods.csv"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with out.open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=["appid", "game", "start_day", "end_day", "days_flagged", "removed",
+                                          "removed_all_time"])
+        w.writeheader()
+        w.writerows(rows)
+    log(f"valve screen: {len(rows)} periods in {len({r['appid'] for r in rows})} games -> {out}")
+
+
+def job_valve_windows(client, root, last, log=print):
+    """Daily series from 120 days before to 30 days after every Valve period (games without full history),
+    and the list of period days for the deep samples (work/deep_days_valve.csv)."""
+    import csv
+    path = root / "labels" / "valve_periods.csv"
+    with path.open(encoding="utf-8") as f:
+        periods = list(csv.DictReader(f))
+    before, after = VALVE_WINDOW
+    days: dict[int, set[date]] = {}
+    deep = []
+    for p in periods:
+        appid, s, e = int(p["appid"]), date.fromisoformat(p["start_day"]), date.fromisoformat(p["end_day"])
+        lo, hi = max(EPOCH, s - timedelta(before)), min(last, e + timedelta(after))
+        days.setdefault(appid, set()).update(lo + timedelta(i) for i in range((hi - lo).days + 1))
+        deep += [{"appid": appid, "day": d.isoformat(), "period": f"{appid}_{s:%Y%m%d}"}
+                 for d in (s - timedelta(1) + timedelta(i) for i in range(min((e - s).days + 3, 7)))]
+    for appid, ds in days.items():
+        if appid in CORE_GAMES:            # full history already crawled
+            continue
+        crawl_windows(client, appid, windows_for_days(ds), root / "raw" / "daily" / f"{appid}.jsonl", (0,), 100, log)
+    out = root / "work" / "deep_days_valve.csv"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with out.open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=["appid", "day", "period"])
+        w.writeheader()
+        w.writerows(deep)
+    log(f"valve windows: {len(periods)} periods, {len(deep)} days for the deep samples -> {out}")
+
+
 # ---------------------------------------------------------------- first review day
 
 def window_total(client: Client, appid: int, start: int, end: int) -> int:
@@ -320,8 +474,9 @@ def job_daily(client, root, appids, last, first=None, log=print):
                       root / "raw" / "daily" / f"{appid}.jsonl", (0,), 100, log)
 
 
-def job_extra(client, root, appids=None, log=print):
-    for appid, (name, a, b) in EXTRA_GAMES.items():
+def job_extra(client, root, appids=None, log=print, games=None):
+    """Daily windows of the extra games (or, with games=CONTROL_GAMES, of the store-wide controls)."""
+    for appid, (name, a, b) in (games if games is not None else EXTRA_GAMES).items():
         if appids is None or appid in appids:
             crawl_windows(client, appid, day_windows(date.fromisoformat(a), date.fromisoformat(b)),
                           root / "raw" / "daily" / f"{appid}.jsonl", (0,), 100, log)
@@ -357,16 +512,16 @@ def job_deep(client, root, days_file: Path, log=print):
 
 
 def main(argv: list[str] | None = None) -> None:
-    yesterday = datetime.now(timezone.utc).date() - timedelta(1)
     ap = argparse.ArgumentParser(description="Resumable crawl of Steam reviews by date window (plan section 3).")
-    ap.add_argument("job", choices=["daily", "extra", "weekly-valve", "all", "valve-days", "deep"],
+    ap.add_argument("job", choices=["daily", "extra", "weekly-valve", "all", "valve-days", "deep", "controls",
+                                    "valve-screen", "valve-windows"],
                     help="all = daily (core games), weekly-valve, then extra; valve-days needs weekly-valve; "
-                         "deep needs --days-file")
+                         "deep needs --days-file; valve-windows needs valve-screen")
     ap.add_argument("--days-file", type=Path, help="deep: CSV with columns appid, day")
     ap.add_argument("--appid", type=int, nargs="+", help="only these games (default: the six core games)")
     ap.add_argument("--first", type=date.fromisoformat, help="first day (default: each game's first review)")
-    ap.add_argument("--last", type=date.fromisoformat, default=yesterday,
-                    help="last day, UTC (default: yesterday, the last complete day)")
+    ap.add_argument("--last", type=date.fromisoformat, default=date.fromisoformat(LAST_DAY),
+                    help=f"last day, UTC (default: {LAST_DAY}, the last complete day of our data)")
     ap.add_argument("--data", type=Path, help="data folder (default: radar.config.data_dir())")
     ap.add_argument("--pause", type=float, default=1.0, help="seconds between calls (default 1)")
     args = ap.parse_args(argv)
@@ -397,6 +552,12 @@ def main(argv: list[str] | None = None) -> None:
         if not args.days_file:
             ap.error("deep needs --days-file")
         job_deep(client, root, args.days_file, log)
+    if args.job == "controls":
+        job_extra(client, root, args.appid, log, games=CONTROL_GAMES)
+    if args.job == "valve-screen":
+        job_valve_screen(client, root, args.last, log)
+    if args.job == "valve-windows":
+        job_valve_windows(client, root, args.last, log)
     log(f"finished: {client.calls:,} calls in {(time.time() - t0) / 60:.1f} min")
 
 

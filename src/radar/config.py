@@ -25,11 +25,58 @@ EXTRA_GAMES = {
     271590: ("Grand Theft Auto V Legacy", "2017-01-01", "2017-09-30"),   # store name since 2025
     286690: ("Metro 2033 Redux", "2018-08-01", "2019-04-30"),
     287390: ("Metro: Last Light Redux", "2018-08-01", "2019-04-30"),   # bombed with Metro 2033 Redux (Kotaku)
+    # on-topic collapses after launch (plan D13): 150 days before to 60 days after the sourced start day
+    440: ("Team Fortress 2", "2024-01-05", "2024-08-02"),
+    1172470: ("Apex Legends", "2024-02-09", "2024-09-06"),
+    236390: ("War Thunder", "2022-12-18", "2023-07-16"),
+    1778820: ("TEKKEN 8", "2024-11-02", "2025-05-31"),
+    218620: ("PAYDAY 2", "2015-05-18", "2015-12-14"),
+    377160: ("Fallout 4", "2025-06-13", "2026-01-09"),
 }
 
-ALL_GAMES = {**CORE_GAMES, **{appid: name for appid, (name, _, _) in EXTRA_GAMES.items()}}
+# Store-wide controls (plan D13): big, stable games crawled over the whole period of our data, so the
+# store-wide discount of the detector has the same reference every day (sales, Steam Awards).
+CONTROL_GAMES = {
+    105600: ("Terraria", "2016-07-01", "2026-12-11"),
+    413150: ("Stardew Valley", "2016-07-01", "2026-12-11"),
+}
+
+# Valve-flagged incidents (plan D13): games are screened from SteamSpy's public top-100 lists; their
+# flagged periods are found by the crawler (labels/valve_periods.csv), not chosen by us.
+STEAMSPY_LISTS = ("top100forever", "top100owned", "top100in2weeks")
+VALVE_MIN_DAY = 10          # a flagged day has at least 10 reviews removed by Valve's filter
+VALVE_MAX_GAP = 2           # flagged days with at most 2 unflagged days between them form one period
+VALVE_MIN_PERIOD = 100      # a period counts as an incident with at least 100 reviews removed
+VALVE_WINDOW = (120, 30)    # daily series crawled from 120 days before to 30 days after a period
+LAST_DAY = "2026-12-11"     # last complete UTC day of our data
+
+ALL_GAMES = {**CORE_GAMES,
+             **{appid: name for appid, (name, _, _) in EXTRA_GAMES.items()},
+             **{appid: name for appid, (name, _, _) in CONTROL_GAMES.items()}}
 
 COLAB_DATA = Path("/content/drive/MyDrive/BigData/data")
+
+
+def role(appid: int) -> str:
+    """core (the six case studies), extra (window around a news incident), control, valve (screened)."""
+    if appid in CORE_GAMES:
+        return "core"
+    if appid in EXTRA_GAMES:
+        return "extra"
+    if appid in CONTROL_GAMES:
+        return "control"
+    return "valve"
+
+
+def game_names(data: Path | None = None) -> dict[int, str]:
+    """Names of every game we have: the configured ones plus the screened ones (raw/valve_screen)."""
+    import json
+    names = dict(ALL_GAMES)
+    path = (data or data_dir()) / "raw" / "valve_screen" / "universe.json"
+    if path.exists():
+        for appid, name in json.loads(path.read_text(encoding="utf-8"))["games"].items():
+            names.setdefault(int(appid), name)
+    return names
 
 
 def data_dir() -> Path:

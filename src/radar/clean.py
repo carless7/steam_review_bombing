@@ -32,7 +32,7 @@ import pyarrow as pa
 import pyarrow.dataset as ds
 import pyarrow.parquet as pq
 
-from radar.config import ALL_GAMES, CORE_GAMES, data_dir
+from radar.config import ALL_GAMES, CORE_GAMES, data_dir, game_names, role
 from radar.crawl import read_raw
 
 
@@ -207,7 +207,8 @@ def build_bronze(raw: Path, out: Path, salt: str, appids=None, log=print) -> lis
 
     Each file is read once, so counts and reviews agree even while the crawler is still appending."""
     problems: list[str] = []
-    appids = list(appids or ALL_GAMES)
+    if not appids:   # every configured game plus every game with a daily raw file (screened Valve games)
+        appids = sorted(set(ALL_GAMES) | {int(p.stem) for p in (raw / "daily").glob("*.jsonl") if p.stem.isdigit()})
     counts = []
     for appid in appids:
         daily = raw / "daily" / f"{appid}.jsonl"
@@ -243,6 +244,7 @@ def build_bronze(raw: Path, out: Path, salt: str, appids=None, log=print) -> lis
 def build_silver(out: Path, log=print) -> list[str]:
     """Daily series, Valve's weekly comparison and the cleaned sample reviews."""
     problems: list[str] = []
+    names = game_names(out)
     counts = pd.read_parquet(out / "bronze" / "day_counts.parquet")
     (out / "silver").mkdir(parents=True, exist_ok=True)
 
@@ -251,8 +253,9 @@ def build_silver(out: Path, log=print) -> list[str]:
     d = d.sort_values("fetched_at").drop_duplicates(["appid", "label"], keep="last")
     series = pd.DataFrame({
         "appid": d.appid.astype("int32"),
-        "game": d.appid.map(ALL_GAMES).astype("string"),
+        "game": d.appid.map(names).astype("string"),
         "core": d.appid.isin(list(CORE_GAMES)),
+        "role": d.appid.map(role).astype("string"),
         "day": pd.to_datetime(d.label),
         "n": d.total_reviews.astype("int64"),
         "positive": d.total_positive.astype("int64"),
@@ -260,8 +263,8 @@ def build_silver(out: Path, log=print) -> list[str]:
         "sample_n": d.n_in_page.astype("int16"),
     }).sort_values(["appid", "day"]).reset_index(drop=True)
     series["share_neg"] = (series.negative / series.n.where(series.n > 0)).astype("float64")
-    for appid, g in series.groupby("appid"):
-        expected = (g.day.max() - g.day.min()).days + 1
+    for appid, g in series[series.core].groupby("appid"):     # full history only for the core games;
+        expected = (g.day.max() - g.day.min()).days + 1       # the others are windows, gaps are expected
         if len(g) != expected:
             problems.append(f"{appid}: {expected - len(g)} days missing in the daily series")
     series.to_parquet(out / "silver" / "daily_series.parquet", index=False)
@@ -281,7 +284,7 @@ def build_silver(out: Path, log=print) -> list[str]:
             "neg_all": p[("total_negative", 0)], "neg_filtered": p[("total_negative", 1)],
         }).reset_index().rename(columns={"label": key})
         valve[key] = pd.to_datetime(valve[key])
-        valve["game"] = valve.appid.map(ALL_GAMES).astype("string")
+        valve["game"] = valve.appid.map(names).astype("string")
         valve["removed"] = valve.n_all - valve.n_filtered
         valve.to_parquet(out / "silver" / f"{name}.parquet", index=False)
         log(f"{name}: {len(valve):,} {key}s, {int((valve.removed > 0).sum())} with reviews removed")
