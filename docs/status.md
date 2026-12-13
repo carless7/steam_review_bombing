@@ -46,7 +46,7 @@ Legend: [x] done · [~] in progress · [ ] to do. "Code" means written and teste
 **Data**
 - [ ] Check the overnight logs (`data/logs/`): every job finished, no errors
 - [x] Valve screen done (13 Dec 15:58 UTC): 49 periods in 17 games, `labels/valve_periods.csv`
-- [ ] `labels/steam_events.csv` (sourced Steam sale calendar, plan D15), then `valve-windows` and the Valve deep samples resume (flag `data/work/d15_ready`)
+- [x] `labels/steam_events.csv` (48 Steam sales and award windows, each with a Valve source, plan D15): 9 of the 49 Valve periods are store-wide (Autumn Sale 2018, Summer Sale 2019, Autumn Sale 2021, three games each); `detect.valve_incident_rows` drafts 40 Valve rows (7 cut to 30 days, 5 overlap a news incident)
 - [ ] Upload round 1: `data/upload/round1_raw.zip` on Carles's laptop (`raw/daily/` and `raw/weekly_valve/`, checked: `radar.clean` gives 0 problems), steps in `docs/data_upload.md`. Then `02_clean`; `03_explore`, `07_vote`, `08_privacy` can start on it; `04_detector` waits for the incident freeze (the list is never chosen from detector output), `05_labels` and `06_rag` for the freeze and the deep samples
 - [ ] Upload round 2 (after the chain, `docs/data_upload.md`): `raw/daily/` again (replace), `raw/daily_valve/`, `raw/deep/`, `raw/valve_screen/`, `raw/first_day.json`, `labels/valve_periods.csv`, `work/`; then `02_clean` again; then delete the local copy (it holds SteamIDs)
 - [ ] Run `02_clean` in Colab with the team salt; the three of us compare the salt fingerprint

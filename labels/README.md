@@ -29,7 +29,7 @@ Written by `python -m radar.crawl valve-screen` (in the data folder; copy it her
 
 ## `steam_events.csv` (plan D15)
 
-Steam's store-wide events (seasonal sales, Steam Awards nominations): `event, start_day, end_day, source_url`, one source per row (Valve's announcements or the press; SteamDB refuses automated access). A Valve period that starts inside one of them (±1 day) and is shared, ±3 days, by periods of at least 3 games is store-wide, not an incident.
+Steam's store-wide events (seasonal sales, Steam Awards nominations): `event, start_day, end_day, source_url, note`, one source per row, all Valve's own posts (SteamDB refuses automated access; the press pages did not load). A start day is the date of Valve's "the sale is on" post when no start is stated (posted at launch, 10am Pacific: the same UTC day); three end days come from relative wording (`note`). 48 events, 2016–2025; not found on Valve's pages: Lunar New Year 2017, 2019 and 2023–2025, Spring Sales before 2023, Halloween 2018, the ends of Summer 2020 and the start of Summer 2022. A Valve period that starts inside one of them (±1 day) and is shared, ±3 days, by periods of at least 3 games is store-wide, not an incident.
 
 ## `topics_hand.csv` (track B, plan section 5)
 
