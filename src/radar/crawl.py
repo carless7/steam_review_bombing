@@ -260,28 +260,55 @@ def windows_for_days(days: Iterable[date]) -> list[Window]:
 STEAMSPY = "https://steamspy.com/api.php"
 
 
-def screen_universe(root: Path, session=None, log=print, pause: float = 2.0) -> dict[int, str]:
+def steamspy_list(session, name: str, wait: Callable[[float], None] = time.sleep, log=print,
+                  retries: int = 4) -> dict:
+    """One SteamSpy list. SteamSpy sometimes answers with an empty or HTML body (it did at 03:58 UTC on
+    13 Dec 2026), so a non-JSON or empty answer is retried with a growing wait, then it is an error."""
+    for attempt in range(1, retries + 1):
+        try:
+            r = session.get(STEAMSPY, params={"request": name}, timeout=60)
+            if r.status_code == 200:
+                body = r.json()
+                if isinstance(body, dict) and body:
+                    return body
+                why = "empty body"
+            else:
+                why = f"HTTP {r.status_code}"
+        except (requests.RequestException, ValueError) as e:       # a JSON decode error is a ValueError
+            why = type(e).__name__
+        log(f"  SteamSpy {name}: {why}, retry {attempt} in {60 * attempt} s")
+        wait(60 * attempt)
+    raise CrawlError(f"SteamSpy {name}: no usable answer after {retries} tries")
+
+
+def screen_universe(root: Path, session=None, log=print, pause: float = 2.0,
+                    wait: Callable[[float], None] = time.sleep) -> dict[int, str]:
     """The games to screen: SteamSpy's public top-100 lists plus every configured game. Saved once in
-    raw/valve_screen/universe.json (with the date and the source URLs), so the screen is reproducible."""
+    raw/valve_screen/universe.json (with the date, the source URLs and each list's appids), so the screen
+    is reproducible."""
     path = root / "raw" / "valve_screen" / "universe.json"
     if path.exists():
         return {int(a): n for a, n in json.loads(path.read_text(encoding="utf-8"))["games"].items()}
     s = session or requests.Session()
     games: dict[int, str] = {}
+    lists: dict[str, list[int]] = {}
     for name in STEAMSPY_LISTS:
-        r = s.get(STEAMSPY, params={"request": name}, timeout=60)
-        r.raise_for_status()
-        for appid, g in r.json().items():
+        body = steamspy_list(s, name, wait=wait, log=log)
+        lists[name] = [int(a) for a in body]
+        for appid, g in body.items():
             games.setdefault(int(appid), (g or {}).get("name") or str(appid))
         time.sleep(pause)
+    from_steamspy = len(games)
     for appid, name in ALL_GAMES.items():
         games.setdefault(appid, name)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"fetched_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                                 "source": [f"{STEAMSPY}?request={n}" for n in STEAMSPY_LISTS],
+                                "lists": lists,
                                 "games": {str(a): n for a, n in games.items()}}, indent=1, ensure_ascii=False),
                     encoding="utf-8")
-    log(f"screen universe: {len(games)} games from SteamSpy {', '.join(STEAMSPY_LISTS)} + our own")
+    log(f"screen universe: {len(games)} games = {from_steamspy} distinct in SteamSpy "
+        f"{', '.join(STEAMSPY_LISTS)} + {len(games) - from_steamspy} of our own")
     return games
 
 

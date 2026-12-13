@@ -35,8 +35,8 @@ Legend: [x] done · [~] in progress · [ ] to do. "Code" means written and teste
 
 ## 2. In progress
 
-- [~] Overnight crawl (started 12 Dec 22:05): daily series of the six games → Valve weekly → five extra games. Expected end about 04:40.
-- [~] Chained crawl, starts by itself when the first one ends: resume anything missing → extra windows (Metro: Last Light Redux and the six on-topic games) → **Valve screen** → Valve days → windows around Valve periods → deep samples (candidates, then Valve periods) → the two store-wide controls. The Valve periods should be ready early on Sunday morning; the whole chain about Sunday 15:00–16:00.
+- [x] Overnight crawl (12 Dec 22:05 → 13 Dec 03:23 UTC, 16,409 calls): full daily series of the six games, Valve weekly totals, five extra games; then Metro: Last Light Redux and the six on-topic games (1,539 calls)
+- [~] Restarted chain (13 Dec 10:53 UTC, after a Windows Update reboot at 04:13 UTC stopped the first one): **Valve screen** → windows around Valve periods → deep samples (candidates, then Valve periods) → rest of the Valve days (Cities: Skylines II from 671/1,498, then Cyberpunk 2077) → the two store-wide controls. About 9 hours in all; the Valve periods first (about 13:00–14:00 UTC), before the 20:00 freeze. Keep Windows updates paused until it ends.
 
 ## 3. Left to do
 

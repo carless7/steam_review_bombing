@@ -238,6 +238,22 @@ class ValveScreenTests(unittest.TestCase):
         self.assertEqual(crawl.screen_universe(self.tmp, session=None, log=lambda m: None), games)
         self.assertEqual(SteamSpy.calls, 3)                                          # one per SteamSpy list
 
+    def test_steamspy_bad_answers_are_retried_then_fail(self):
+        class Flaky:
+            def __init__(self, script):
+                self.script = list(script)
+            def get(self, url, params=None, timeout=None):
+                return self.script.pop(0)
+        good = FakeResponse(200, {"570": {"name": "Dota 2"}})
+        waits = []
+        body = crawl.steamspy_list(Flaky([FakeResponse(200), FakeResponse(503, {}), good]), "top100forever",
+                                   wait=waits.append, log=lambda m: None)
+        self.assertEqual((list(body), waits), (["570"], [60, 120]))      # non-JSON, then 503, then fine
+        with self.assertRaises(crawl.CrawlError):
+            crawl.steamspy_list(Flaky([FakeResponse(200, {})] * 4), "top100owned", wait=lambda s: None,
+                                log=lambda m: None)
+        self.assertFalse((self.tmp / "raw" / "valve_screen" / "universe.json").exists())
+
     def test_valve_windows_and_deep_days(self):
         (self.tmp / "labels").mkdir()
         (self.tmp / "labels" / "valve_periods.csv").write_text(
