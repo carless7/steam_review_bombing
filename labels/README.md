@@ -19,13 +19,17 @@ Files here hold identifiers and labels only: never review text, never author fie
 
 **Freezing** = one commit that adds the last rows and sets `INCIDENTS_FROZEN = True` in `src/radar/config.py`. Until then `04_detector`, the detector cell of `08_privacy` and the label sample of `05_labels` refuse to run; the test suite fails if the flag is set on an empty list. If the Valve screen is late, see the proposal of 13 Dec in `docs/issues.md`.
 
-Checked by `detect.check_incidents` (the test suite fails on a malformed row; `04_detector` also checks `launch` against the first review day). Draft the Valve rows with `detect.valve_incident_rows(pd.read_csv('labels/valve_periods.csv'), detect.load_incidents('labels/incidents.csv'))`: a period that overlaps a news incident is named in `notes`; merging it (`source_type = both`, which dates to keep) is decided by hand.
+Checked by `detect.check_incidents` (the test suite fails on a malformed row; `04_detector` also checks `launch` against the first review day). Draft the Valve rows with `detect.valve_incident_rows(pd.read_csv('labels/valve_periods.csv'), detect.load_incidents('labels/incidents.csv'))`: a period that overlaps a news incident is named in `notes`; merging it (`source_type = both`, which dates to keep) is decided by hand. Plan D15: it leaves out the store-wide periods (`detect.valve_marked(pd.read_csv('labels/valve_periods.csv'))` lists them, with `cluster_games` and `store_event`) and cuts periods longer than 30 days to their first 30 days.
 
 Candidates, with their sources and the inclusion rule: `incident_candidates.md` (news incidents of the six games, off-topic bombs of the extra games, on-topic collapses of other games) and `valve_periods.csv` (Valve-flagged periods found by the screen, plan D13).
 
 ## `valve_periods.csv` (plan D13)
 
-Written by `python -m radar.crawl valve-screen` (in the data folder; copy it here): `appid, game, start_day, end_day, days, windows_flagged, removed, removed_all_time`. ≤ 7-day windows with ≥ 10 reviews removed by Valve's filter, grouped when less than a week apart; periods with ≥ 100 removed reviews; start and end = first and last day with ≥ 10 removed (plan D13).
+Written by `python -m radar.crawl valve-screen` (in the data folder; copy it here): `appid, game, start_day, end_day, days, windows_flagged, removed, removed_all_time`. ≤ 7-day windows with ≥ 10 reviews removed by Valve's filter, grouped when less than a week apart; periods with ≥ 100 removed reviews; start and end = first and last day with ≥ 10 removed (plan D13). The screen of 13 Dec 2026: 49 periods in 17 games (109 games screened, 12,204 calls).
+
+## `steam_events.csv` (plan D15)
+
+Steam's store-wide events (seasonal sales, Steam Awards nominations): `event, start_day, end_day, source_url`, one source per row (Valve's announcements or the press; SteamDB refuses automated access). A Valve period that starts inside one of them (±1 day) and is shared, ±3 days, by periods of at least 3 games is store-wide, not an incident.
 
 ## `topics_hand.csv` (track B, plan section 5)
 

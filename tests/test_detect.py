@@ -282,6 +282,22 @@ class IncidentListTests(unittest.TestCase):
         self.assertNotIn("overlaps", rows.notes[1])
         self.assertEqual(detect.check_incidents(self.write(rows.to_dict("records"))), [])
 
+    def test_valve_rows_follow_d15(self):
+        autumn = [{"event": "Autumn Sale 2023", "start": pd.Timestamp("2023-11-21").date(),
+                   "end": pd.Timestamp("2023-11-28").date(), "source_url": "x"}]
+        periods = pd.DataFrame([{"appid": a, "game": g, "start_day": s, "end_day": e, "removed": 300}
+                                for a, g, s, e in [(578080, "PUBG", "2023-11-21", "2026-12-11"),
+                                                   (381210, "DbD", "2023-11-22", "2023-11-28"),
+                                                   (236390, "War Thunder", "2023-11-23", "2023-11-27"),
+                                                   (553850, "Helldivers 2", "2025-01-01", "2025-03-01")]])
+        marked = detect.valve_marked(periods, autumn)
+        self.assertEqual(marked.store_wide.tolist(), [True, True, True, False])
+        rows = detect.valve_incident_rows(periods, detect.load_incidents(self.write([self.good()])), autumn)
+        self.assertEqual(rows.incident_id.tolist(), ["valve_553850_20250101"])
+        self.assertEqual(rows.end_day[0], "2025-01-30")
+        self.assertIn("first 30 days of 2025-01-01 .. 2025-03-01 (D15)", rows.notes[0])
+        self.assertEqual(detect.check_incidents(self.write(rows.to_dict("records"))), [])
+
 
 if __name__ == "__main__":
     unittest.main()

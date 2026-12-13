@@ -49,6 +49,12 @@ VALVE_LEAF_DAYS = 7         # windows are halved down to <= 7 days; flagged wind
 VALVE_SPLIT_MIN = 50        # a window longer than 7 days is only split if it holds >= 50 removed reviews
 VALVE_MIN_PERIOD = 100      # a period counts as an incident with at least 100 reviews removed
 VALVE_WINDOW = (60, 14)     # daily series crawled from 60 days before to 14 days after a period
+# Plan D15 (13 Dec, before the freeze): a period whose start is shared (+-3 days) by periods of at least 3 games
+# and falls in a Steam store-wide event (labels/steam_events.csv) is a store action, not an incident; a period
+# longer than 30 days counts by its start, and only its first 30 days are used.
+VALVE_CLUSTER_DAYS = 3
+VALVE_CLUSTER_GAMES = 3
+VALVE_LONG_DAYS = 30
 # True only in the commit that freezes labels/incidents.csv (plan D12). Until then no notebook runs the
 # detector on the real series or draws the label sample from the list (plan section 4).
 INCIDENTS_FROZEN = False

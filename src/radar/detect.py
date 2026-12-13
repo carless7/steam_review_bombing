@@ -21,6 +21,8 @@ from dataclasses import asdict, dataclass, replace
 import numpy as np
 import pandas as pd
 
+from radar import valve
+
 
 @dataclass(frozen=True)
 class Config:
@@ -241,21 +243,36 @@ def check_incidents(path, series: pd.DataFrame | None = None, launch_days: int =
     return problems
 
 
-def valve_incident_rows(periods: pd.DataFrame, incidents: pd.DataFrame) -> pd.DataFrame:
+def valve_marked(periods: pd.DataFrame, events: list[dict] | None = None) -> pd.DataFrame:
+    """labels/valve_periods.csv with the plan D15 columns: cluster_games, store_event, store_wide and
+    incident_end_day (see radar.valve.mark_periods). `periods` must hold the whole screen."""
+    marked = valve.mark_periods(periods.to_dict("records"), valve.load_events() if events is None else events)
+    return pd.DataFrame(marked, columns=list(periods.columns) + ["cluster_games", "store_event", "store_wide",
+                                                                  "incident_end_day"])
+
+
+def valve_incident_rows(periods: pd.DataFrame, incidents: pd.DataFrame,
+                        events: list[dict] | None = None) -> pd.DataFrame:
     """Draft incidents.csv rows for the Valve periods of labels/valve_periods.csv (plan D13), for track B
-    to review. A period that overlaps [S - 1, E + 1] of a listed incident of the same game is named in
-    `notes`: merging it (source_type = both, and which dates to keep) is a human decision."""
+    to review. Plan D15: store-wide periods are left out (valve_marked lists them), and a period longer
+    than 30 days keeps its start and its first 30 days. A period that overlaps [S - 1, E + 1] of a listed
+    incident of the same game is named in `notes`: merging it (source_type = both, and which dates to keep)
+    is a human decision."""
     one = pd.Timedelta(days=1)
     rows = []
-    for _, p in periods.iterrows():
-        s, e = pd.Timestamp(p.start_day), pd.Timestamp(p.end_day)
+    marked = valve_marked(periods, events)
+    for _, p in marked[~marked.store_wide.astype(bool)].iterrows():
+        s, e = pd.Timestamp(p.start_day), pd.Timestamp(p.incident_end_day)
+        cut = pd.Timestamp(p.end_day) > e
         same = incidents[incidents.appid == int(p.appid)] if len(incidents) else incidents
         over = same[(same.start_day - one <= e) & (same.end_day + one >= s)].incident_id.tolist() if len(same) else []
         rows.append({"incident_id": f"valve_{int(p.appid)}_{s:%Y%m%d}", "appid": int(p.appid), "game": p.game,
                      "start_day": f"{s:%Y-%m-%d}", "end_day": f"{e:%Y-%m-%d}", "topic_type": "off_topic",
                      "cause": "Valve off-topic flag", "launch": "false", "source_type": "valve",
                      "source_url": "valve-flag",
-                     "notes": f"{int(p.removed)} reviews removed" + (f"; overlaps {', '.join(over)}: merge?" if over else "")})
+                     "notes": f"{int(p.removed)} reviews removed"
+                              + (f"; first 30 days of {str(p.start_day)[:10]} .. {str(p.end_day)[:10]} (D15)" if cut else "")
+                              + (f"; overlaps {', '.join(over)}: merge?" if over else "")})
     return pd.DataFrame(rows, columns=INCIDENT_COLUMNS)
 
 

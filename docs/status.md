@@ -1,13 +1,13 @@
 # Status: what is done and what is left
 
-Last update: Sun 13 Dec 2026, afternoon. Deadline: Thu 17 Dec. Decisions are in `docs/plan.md` (D1–D14), problems in `docs/issues.md`, the run order of the notebooks in the README. Tick a box and update the date when something changes.
+Last update: Sun 13 Dec 2026, afternoon. Deadline: Thu 17 Dec. Decisions are in `docs/plan.md` (D1–D15), problems in `docs/issues.md`, the run order of the notebooks in the README. Tick a box and update the date when something changes.
 
 Legend: [x] done · [~] in progress · [ ] to do. "Code" means written and tested offline (99 tests); "run" means executed on the real data with the team salt, with saved outputs.
 
 ## 1. Done
 
 **Plan and records**
-- [x] Implementation plan with decisions D1–D14, pre-registered detector (plan §4) and protocols for every goal (plan §5–8)
+- [x] Implementation plan with decisions D1–D15, pre-registered detector (plan §4) and protocols for every goal (plan §5–8)
 - [x] Issues log (`docs/issues.md`), the source of section 8.3
 - [x] Run order of the notebooks (README §6)
 
@@ -38,20 +38,22 @@ Legend: [x] done · [~] in progress · [ ] to do. "Code" means written and teste
 ## 2. In progress
 
 - [x] Overnight crawl (12 Dec 22:05 → 13 Dec 03:23 UTC, 16,409 calls): full daily series of the six games, Valve weekly totals, five extra games; then Metro: Last Light Redux and the six on-topic games (1,539 calls)
-- [~] Restarted chain (13 Dec 10:53 UTC, after a Windows Update reboot at 04:13 UTC stopped the first one): **Valve screen** → windows around Valve periods → deep samples (candidates, then Valve periods) → rest of the Valve days (Cities: Skylines II from 671/1,498, then Cyberpunk 2077) → the two store-wide controls. The Valve screen is slower than planned (at 15:19 UTC: 49 of 109 games; PUBG, War Thunder and Dead by Daylight over 2,000 calls each); it should end about 17:00–19:30 UTC, and the rest of the chain takes several hours more. Keep Windows updates paused until it ends.
+- [x] Restarted chain, part 1 (13 Dec 10:53 → 15:58 UTC, after a Windows Update reboot at 04:13 UTC stopped the first one): the **Valve screen**, 12,204 calls
+- [~] Chain, part 2 (from 16:05 UTC): deep samples of the candidates → rest of the Valve days (Cities: Skylines II from 671/1,498, then Cyberpunk 2077) → waits for the D15 flag → windows around the Valve periods (about 3,100 days) → deep samples of the Valve periods → the two store-wide controls (about 7,600 calls). About 8–10 hours in all, so it ends on Monday morning. Keep the laptop on and Windows updates paused until it ends.
 
 ## 3. Left to do
 
 **Data**
 - [ ] Check the overnight logs (`data/logs/`): every job finished, no errors
-- [ ] Copy `data/labels/valve_periods.csv` to `labels/` and commit it (before the freeze)
+- [x] Valve screen done (13 Dec 15:58 UTC): 49 periods in 17 games, `labels/valve_periods.csv`
+- [ ] `labels/steam_events.csv` (sourced Steam sale calendar, plan D15), then `valve-windows` and the Valve deep samples resume (flag `data/work/d15_ready`)
 - [ ] Upload round 1: `data/upload/round1_raw.zip` on Carles's laptop (`raw/daily/` and `raw/weekly_valve/`, checked: `radar.clean` gives 0 problems), steps in `docs/data_upload.md`. Then `02_clean`; `03_explore`, `07_vote`, `08_privacy` can start on it; `04_detector` waits for the incident freeze (the list is never chosen from detector output), `05_labels` and `06_rag` for the freeze and the deep samples
 - [ ] Upload round 2 (after the chain, `docs/data_upload.md`): `raw/daily/` again (replace), `raw/daily_valve/`, `raw/deep/`, `raw/valve_screen/`, `raw/first_day.json`, `labels/valve_periods.csv`, `work/`; then `02_clean` again; then delete the local copy (it holds SteamIDs)
 - [ ] Run `02_clean` in Colab with the team salt; the three of us compare the salt fingerprint
 - [ ] Deep samples phase 2 (alert days): after the incident freeze and the first `04_detector` run, the "deep samples" cells of `01_ingest`, then `02_clean` again
 
 **Human work**
-- [ ] Verify the candidates and fill `labels/incidents.csv` (draft the Valve rows with `detect.valve_incident_rows`, check with `detect.check_incidents`: the test suite fails on a malformed row) (one row per incident, source URL required); add every Valve period of `valve_periods.csv` (`source_type = valve`, merged with a news incident of the same game when they overlap); decide the `topic_type` of the ambiguous ones (Helldivers 2 anti-cheat, Rome II, Overwatch 2 launch); **freeze: when the Valve rows are in** (planned Sun 13 Dec 20:00, moved because the Valve screen is late: `docs/issues.md`, 13 Dec), committed with `INCIDENTS_FROZEN = True`
+- [ ] Verify the candidates and fill `labels/incidents.csv` (draft the Valve rows with `detect.valve_incident_rows`, check with `detect.check_incidents`: the test suite fails on a malformed row) (one row per incident, source URL required); add every Valve period of `valve_periods.csv` that is not store-wide, cut to its first 30 days if longer (plan D15: `detect.valve_incident_rows` does both, `detect.valve_marked` lists the store-wide ones) (`source_type = valve`, merged with a news incident of the same game when they overlap); decide the `topic_type` of the ambiguous ones (Helldivers 2 anti-cheat, Rome II, Overwatch 2 launch); **freeze: when the Valve rows are in** (planned Sun 13 Dec 20:00, moved because the Valve screen is late: `docs/issues.md`, 13 Dec), committed with `INCIDENTS_FROZEN = True`
 - [ ] Hand labels: 300 negatives with `05_labels`, 50 of them labelled twice; commit `labels/topics_hand.csv` (ids and labels only)
 - [ ] RAG test set: 30 answerable questions (each with its source review) + 10 unanswerable, written **before** the index is queried, in `labels/rag_questions.csv`
 - [ ] Precision check by hand of the detector episodes (verdict, cause, on/off-topic for episodes outside incidents); commit `labels/precision_check.csv`

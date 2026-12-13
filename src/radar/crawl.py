@@ -25,6 +25,7 @@ from typing import Callable, Iterable, Iterator
 
 import requests
 
+from radar import valve
 from radar.config import (ALL_GAMES, CONTROL_GAMES, CORE_GAMES, EXTRA_GAMES, STEAMSPY_LISTS, VALVE_LEAF_DAYS,
                           VALVE_MIN_DAY, VALVE_SPLIT_MIN, VALVE_MIN_PERIOD, VALVE_WINDOW, LAST_DAY, data_dir)
 
@@ -460,18 +461,20 @@ def job_valve_screen(client, root, last, log=print):
     log(f"valve screen: {len(rows)} periods in {len({r['appid'] for r in rows})} games -> {out}")
 
 
-def job_valve_windows(client, root, last, log=print):
+def job_valve_windows(client, root, last, log=print, events=None):
     """Daily series from 60 days before to 14 days after every Valve period (VALVE_WINDOW) (games without full history),
-    and the list of period days for the deep samples (work/deep_days_valve.csv)."""
+    and the list of period days for the deep samples (work/deep_days_valve.csv). Plan D15: store-wide periods
+    are skipped, and a period longer than 30 days is cut to its first 30 days."""
     import csv
     path = root / "labels" / "valve_periods.csv"
     with path.open(encoding="utf-8") as f:
-        periods = list(csv.DictReader(f))
+        marked = valve.mark_periods(list(csv.DictReader(f)), valve.load_events() if events is None else events)
+    periods = [p for p in marked if not p["store_wide"]]
     before, after = VALVE_WINDOW
     days: dict[int, set[date]] = {}
     deep = []
     for p in periods:
-        appid, s, e = int(p["appid"]), date.fromisoformat(p["start_day"]), date.fromisoformat(p["end_day"])
+        appid, s, e = int(p["appid"]), date.fromisoformat(p["start_day"]), date.fromisoformat(p["incident_end_day"])
         lo, hi = max(EPOCH, s - timedelta(before)), min(last, e + timedelta(after))
         days.setdefault(appid, set()).update(lo + timedelta(i) for i in range((hi - lo).days + 1))
         deep += [{"appid": appid, "day": d.isoformat(), "period": f"{appid}_{s:%Y%m%d}"}
@@ -486,7 +489,8 @@ def job_valve_windows(client, root, last, log=print):
         w = csv.DictWriter(f, fieldnames=["appid", "day", "period"])
         w.writeheader()
         w.writerows(deep)
-    log(f"valve windows: {len(periods)} periods, {len(deep)} days for the deep samples -> {out}")
+    log(f"valve windows: {len(periods)} periods ({len(marked) - len(periods)} store-wide skipped, plan D15), "
+        f"{len(deep)} days for the deep samples -> {out}")
 
 
 # ---------------------------------------------------------------- first review day

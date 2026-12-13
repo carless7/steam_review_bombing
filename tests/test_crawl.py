@@ -268,6 +268,22 @@ class ValveScreenTests(unittest.TestCase):
         self.assertEqual(deep[1], "1,2024-05-09,1_20240510")                                     # S - 1 ...
         self.assertEqual(len(deep) - 1, 5 + 6)                                                   # ... E + 1, at most 7 days
 
+    def test_valve_windows_follow_d15(self):
+        (self.tmp / "labels").mkdir()
+        (self.tmp / "labels" / "valve_periods.csv").write_text(
+            "appid,game,start_day,end_day,days,windows_flagged,removed,removed_all_time\n"
+            "1,Long,2024-01-01,2024-06-30,182,20,5000,5000\n"
+            "2,A,2023-11-21,2023-11-25,5,1,300,300\n3,B,2023-11-22,2023-11-26,5,1,300,300\n"
+            "4,C,2023-11-24,2023-11-27,4,1,300,300\n", encoding="utf-8")
+        autumn = [{"event": "Autumn Sale 2023", "start": date(2023, 11, 21), "end": date(2023, 11, 28), "source_url": "x"}]
+        crawl.job_valve_windows(client(self.api), self.tmp, date(2026, 12, 11), log=lambda m: None, events=autumn)
+        labels = [r["label"] for r in crawl.read_raw(self.tmp / "raw" / "daily" / "1.jsonl")]
+        self.assertEqual((labels[0], labels[-1], len(labels)), ("2023-11-02", "2024-02-13", 104))  # -60 .. first 30 + 14
+        for appid in (2, 3, 4):                                                                    # store-wide: skipped
+            self.assertFalse((self.tmp / "raw" / "daily" / f"{appid}.jsonl").exists())
+        deep = (self.tmp / "work" / "deep_days_valve.csv").read_text(encoding="utf-8").splitlines()
+        self.assertEqual(len(deep) - 1, 7)
+
 
 if __name__ == "__main__":
     unittest.main()
