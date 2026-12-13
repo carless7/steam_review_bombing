@@ -45,26 +45,54 @@ print(f"{len(rows)} files, problems: {bad or 'none'}")
 | `labels/incidents.csv`, the news rows | Yes | Needs only `labels/incident_candidates.md` and the sources. Do **not** look at detector output before the freeze |
 | `05_labels`, `06_rag` setup (T4, Ollama, decision model, embedding model) | Yes | Only the setup cells and the smoke-test cell of each (made-up reviews, no data). The sample of 300 and the RAG corpus are drawn once and cached on Drive, so their cells refuse to run before the freeze and round 2 |
 
-## What is still missing
+## Round 2: ready (Mon 14 Dec, 01:00 local)
 
-The crawl continues on the laptop. These times are estimates in UTC (local time is UTC+1). The Valve screen is slower on games with many waves of removed reviews. For example, PUBG alone needs several hundred calls. The times below may therefore move by hours.
+The crawl chain ended on Sun 13 Dec at 23:44 UTC. Every step exited with code 0, and every raw file parses. `round2_raw.zip` (355 MB; 1.70 GB unzipped; 179 files and the manifest) holds:
 
-| Missing data | Crawl step | Expected | Blocks |
+| Folder | Files | Content |
+|---|---|---|
+| `raw/daily/` | 31 | Every daily series, **replacing round 1**: the six core games (unchanged), the 12 extra games with the days added around the Valve periods, 11 games of the Valve screen in their windows (D13, D15), and the two store-wide controls (Terraria, Stardew Valley, 1 Jul 2016 – 11 Dec 2026) |
+| `raw/daily_valve/` | 6 | Valve's off-topic filter day by day, inside every week where Valve removed reviews: Cities: Skylines II (107 weeks) and Cyberpunk 2077 (65 weeks). The other four files are empty: those games have no week with removed reviews |
+| `raw/deep/` | 29 | Negatives of every candidate day (`labels/deep_days_candidates.csv`) and every Valve-period day (`work/deep_days_valve.csv`, 259 days): up to 5 pages of 100 from each of 4 six-hour windows |
+| `raw/valve_screen/` | 110 | The Valve screen: one cache file per screened game (109) and the list of screened games (`universe.json`) |
+| `raw/first_day.json` | 1 | First review day of each game |
+| `labels/valve_periods.csv`, `work/deep_days_valve.csv` | 2 | The 49 Valve periods (also in git) and the deep days of the Valve periods |
+| `raw/MANIFEST_round2.csv` | 1 | Name, size, line count and sha256 of every file |
+
+The zip was checked before upload. Round 1 and then round 2 were unzipped into one folder, as on Drive, and the sha256 checks passed. `python -m radar.clean` then ran on it with a dummy salt and reported 0 problems. The output was 24,931 game-days in 31 games and 8,196,226 reviews counted:
+
+| Role | Games | Days | Reviews counted |
 |---|---|---|---|
-| `labels/valve_periods.csv` (Valve-flagged periods of 109 games) | `valve-screen` | done, Sun 13 17:00 local (49 periods in 17 games) | The Valve rows of `labels/incidents.csv`, and so the **freeze**. It reaches everyone through **git**, as `labels/valve_periods.csv`, not Drive |
-| `raw/daily/` days around every Valve period (extra and Valve games) | `valve-windows` | after the sale calendar of D15, about 3,100 days (1.5 h) | Detector evaluation on the Valve incidents |
-| `raw/deep/` (negatives of every incident day: up to 5 pages of 100 from each of 4 six-hour windows) | `deep` (candidates, then Valve periods) | after the windows, about 2–3 h | `05_labels` (the 150 incident reviews of the 300 hand labels), on/off-topic of bursts, `06_rag` corpus (deep samples + 50,000 daily reviews) and its 30 + 10 test questions |
-| `raw/daily_valve/` (Cities: Skylines II, Cyberpunk 2077, day by day) | `valve-days` | about 40 min | Valve ground truth by day for the core games (on/off-topic goal) |
-| `raw/daily/105600.jsonl`, `413150.jsonl` (Terraria, Stardew Valley, Jul 2016 – Dec 2026) | `controls` | the last step, about 3 h | The store-wide discount of the detector before 2020, when only No Man's Sky among the core games has data (the extra games' windows fall there), so the **official `04_detector` run** |
-| `labels/incidents.csv`, frozen | human | when the Valve rows are in (Sun 13 night or Mon 14 morning) | `04_detector` (evaluation) and the sample of the 300 hand labels |
+| core | 6 | 11,628 | 4,067,911 (the same as round 1) |
+| extra | 12 | 3,347 | 730,067 |
+| valve | 11 | 2,324 | 901,061 |
+| control | 2 | 7,632 | 2,497,187 |
 
-## Round 2: after the chain ends (expected Sun 13 late evening or Mon 14 morning)
+It also gave 1,204 Valve days (2 games), 185,187 deep reviews (29 games) and 1,985,654 sampled reviews in `silver/reviews`. The dummy-salt output was deleted. These counts do not depend on the salt, so `02_clean` with the team salt should print the same.
 
-Carles makes `round2_raw.zip` with `raw/daily/` (all files, replacing round 1), `raw/daily_valve/`, `raw/deep/`, `raw/valve_screen/`, `raw/first_day.json`, `labels/valve_periods.csv` and `work/deep_days_valve.csv`, with a new manifest. It is uploaded and checked the same way, using `MANIFEST_round2.csv`. Then:
+### How to upload it
 
-1. `02_clean` again. It rebuilds bronze and silver from raw, so the round-1 tables are replaced.
-2. `04_detector`: the official run on the frozen incident list. It writes the alert days.
+1. If round 1 is not on Drive yet, upload and check it first (above). Round 2 does not repeat `raw/weekly_valve/`.
+2. Upload `round2_raw.zip` to `MyDrive/BigData/`. Then run the round 1 cell with the round 2 names:
+
+```python
+from google.colab import drive; drive.mount("/content/drive")
+!unzip -o -q "/content/drive/MyDrive/BigData/round2_raw.zip" -d "/content/drive/MyDrive/BigData/data"
+import csv; from pathlib import Path
+DATA = Path("/content/drive/MyDrive/BigData/data")
+rows = list(csv.DictReader(open(DATA / "raw/MANIFEST_round2.csv")))
+bad = [r["file"] for r in rows if not (DATA / r["file"]).exists() or (DATA / r["file"]).stat().st_size != int(r["bytes"])]
+print(f"{len(rows)} files, problems: {bad or 'none'}")
+```
+
+3. Expected output: `179 files, problems: none`. Then delete `round2_raw.zip` from Drive.
+4. Run `02_clean` again, with the team salt. It rebuilds bronze and silver from raw, so the round-1 tables are replaced. It should end with `0 problems` and the counts above.
+
+## What is left after round 2
+
+1. **Incident freeze** (human). Review the 23 news rows and the 40 Valve rows of `labels/incidents.csv` (`detect.valve_incident_rows`), decide the merges and the ambiguous `topic_type`s, then commit with `INCIDENTS_FROZEN = True`. It blocks `04_detector` and the 300 sample.
+2. `04_detector`: the official run on the frozen list. It writes the alert days.
 3. Deep samples phase 2, for the alert days that are not incident days: Carles crawls them (cells "deep samples" of `01_ingest`), round 3 uploads them (small), then `02_clean` once more.
 4. `05_labels` (the 300 sample, 50 labelled twice), `06_rag`, and `07_vote` and `08_privacy` again on the final silver.
 
-After round 2 has been checked on Drive, the laptop copy of `data/raw/` is deleted.
+The laptop copy of `data/raw/` stays until round 3 has been checked on Drive. The phase-2 deep samples are appended to the round-2 files in `raw/deep/`; a fresh file would overwrite them on Drive. After that check, the laptop copy is deleted, because it holds SteamIDs.

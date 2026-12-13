@@ -1,8 +1,8 @@
 # Status: what is done and what is left
 
-Last update: Sun 13 Dec 2026, afternoon. Deadline: Thu 17 Dec. Decisions are in `docs/plan.md` (D1–D15), problems in `docs/issues.md`, the run order of the notebooks in the README. Tick a box and update the date when something changes.
+Last update: Mon 14 Dec 2026, 01:00 local. Deadline: Thu 17 Dec. Decisions are in `docs/plan.md` (D1–D15), problems in `docs/issues.md`, the run order of the notebooks in the README. Tick a box and update the date when something changes.
 
-Legend: [x] done · [~] in progress · [ ] to do. "Code" means written and tested offline (99 tests); "run" means executed on the real data with the team salt, with saved outputs.
+Legend: [x] done · [~] in progress · [ ] to do. "Code" means written and tested offline (108 tests); "run" means executed on the real data with the team salt, with saved outputs.
 
 ## 1. Done
 
@@ -39,16 +39,16 @@ Legend: [x] done · [~] in progress · [ ] to do. "Code" means written and teste
 
 - [x] Overnight crawl (12 Dec 22:05 → 13 Dec 03:23 UTC, 16,409 calls): full daily series of the six games, Valve weekly totals, five extra games; then Metro: Last Light Redux and the six on-topic games (1,539 calls)
 - [x] Restarted chain, part 1 (13 Dec 10:53 → 15:58 UTC, after a Windows Update reboot at 04:13 UTC stopped the first one): the **Valve screen**, 12,204 calls
-- [~] Chain, part 2 (from 16:05 UTC): deep samples of the candidates → rest of the Valve days (Cities: Skylines II from 671/1,498, then Cyberpunk 2077) → waits for the D15 flag → windows around the Valve periods (about 3,100 days) → deep samples of the Valve periods → the two store-wide controls (about 7,600 calls). About 8–10 hours in all, so it ends on Monday morning. Keep the laptop on and Windows updates paused until it ends.
+- [x] Chain, part 2 (13 Dec 16:05 → 23:44 UTC, paused 16:19–17:36 for a laptop suspend; 14,293 calls after the restart), every step exit 0 and every raw file parses: deep samples of the candidates (778 calls) → rest of the Valve days (1,737) → windows around the Valve periods (2,918; 40 periods, the 9 store-wide ones skipped, D15) → deep samples of the Valve periods (1,228; 259 days) → the two store-wide controls, Terraria and Stardew Valley, 3,816 days each (7,632)
 
 ## 3. Left to do
 
 **Data**
-- [ ] Check the overnight logs (`data/logs/`): every job finished, no errors
+- [x] Check the crawl logs (`data/logs/`, 13 logs, 14 Dec 01:00): every job finished, in its own run or in a later resumed one (the runs cut by the 04:13 reboot, the D15 restart and the laptop suspend); one HTTP 502, retried; every raw file parses
 - [x] Valve screen done (13 Dec 15:58 UTC): 49 periods in 17 games, `labels/valve_periods.csv`
 - [x] `labels/steam_events.csv` (48 Steam sales and award windows, each with a Valve source, plan D15): 9 of the 49 Valve periods are store-wide (Autumn Sale 2018, Summer Sale 2019, Autumn Sale 2021, three games each); `detect.valve_incident_rows` drafts 40 Valve rows (7 cut to 30 days, 5 overlap a news incident)
 - [ ] Upload round 1: `data/upload/round1_raw.zip` on Carles's laptop (`raw/daily/` and `raw/weekly_valve/`, checked: `radar.clean` gives 0 problems), steps in `docs/data_upload.md`. Then `02_clean`; `03_explore`, `07_vote`, `08_privacy` can start on it; `04_detector` waits for the incident freeze (the list is never chosen from detector output), `05_labels` and `06_rag` for the freeze and the deep samples
-- [ ] Upload round 2 (after the chain, `docs/data_upload.md`): `raw/daily/` again (replace), `raw/daily_valve/`, `raw/deep/`, `raw/valve_screen/`, `raw/first_day.json`, `labels/valve_periods.csv`, `work/`; then `02_clean` again; then delete the local copy (it holds SteamIDs)
+- [ ] Upload round 2: `data/upload/round2_raw.zip` on Carles's laptop is **ready and checked** (355 MB, 179 files: `raw/daily/` again (replace), `raw/daily_valve/`, `raw/deep/`, `raw/valve_screen/`, `raw/first_day.json`, `labels/valve_periods.csv`, `work/deep_days_valve.csv`; rounds 1 + 2 unzipped together, `radar.clean` with a dummy salt: 0 problems, 24,931 game-days in 31 games), steps in `docs/data_upload.md`; then `02_clean` again. The local copy of `data/raw/` stays until round 3 is checked (deep phase 2 appends to `raw/deep/`), then it is deleted (it holds SteamIDs)
 - [ ] Run `02_clean` in Colab with the team salt; the three of us compare the salt fingerprint
 - [ ] Deep samples phase 2 (alert days): after the incident freeze and the first `04_detector` run, the "deep samples" cells of `01_ingest`, then `02_clean` again
 
