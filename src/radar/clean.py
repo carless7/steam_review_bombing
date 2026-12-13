@@ -122,7 +122,9 @@ SAMPLE_SCHEMA = pa.schema([
     ("num_reviews", pa.int32()), ("playtime_forever", pa.int32()), ("playtime_last_two_weeks", pa.int32()),
     ("playtime_at_review", pa.int32()), ("last_played", pa.timestamp("s", tz="UTC")),
 ])
-REQUIRED = ["review_id", "author_pid", "created", "voted_up", "language", "playtime_at_review"]
+REQUIRED = ["review_id", "author_pid", "created", "voted_up", "language"]
+# playtime_at_review may be missing: Steam has none for some reviews written before 25 Feb 2019 (151 of
+# 1,077,076 in the first full run, issues 13 Dec). It stays null; the vote model imputes it.
 
 
 def _weighted(x) -> float | None:

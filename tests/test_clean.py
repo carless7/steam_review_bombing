@@ -185,6 +185,15 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual((vd.removed[0], vd.neg_all[0] - vd.neg_filtered[0]), (10, 9))
         self.assertEqual(len(clean.read_silver_reviews(self.root)), 5)   # daily samples untouched
 
+    def test_old_review_without_playtime_at_review_is_kept(self):
+        old = self.days[0] | {}
+        old["body"] = json.loads(json.dumps(old["body"]))
+        del old["body"]["response"]["reviews"][0]["author"]["playtime_at_review"]   # as in some pre-2019 reviews
+        write(self.raw / "daily" / "553850.jsonl", [old] + self.days[1:])
+        self.assertEqual(self.run_all(), [])
+        r = clean.read_silver_reviews(self.root)
+        self.assertEqual((len(r), int(r.playtime_at_review.isna().sum())), (5, 1))
+
     def test_wrong_type_is_a_schema_error(self):
         bad = self.days[0] | {}
         bad["body"] = json.loads(json.dumps(bad["body"]))
