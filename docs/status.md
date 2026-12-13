@@ -43,7 +43,8 @@ Legend: [x] done · [~] in progress · [ ] to do. "Code" means written and teste
 **Data**
 - [ ] Check the overnight logs (`data/logs/`): every job finished, no errors
 - [ ] Copy `data/labels/valve_periods.csv` to `labels/` and commit it (before the freeze)
-- [ ] Upload `data/raw/` to `MyDrive/BigData/data/raw/`, then delete the local copy (it holds SteamIDs)
+- [ ] Upload round 1 (Sun 13, before about 13:00 UTC, when the Valve windows start appending to `raw/daily/`): `raw/daily/` (18 files, final for the six core games) and `raw/weekly_valve/` (final) to `MyDrive/BigData/data/raw/`. Then `02_clean`, and `03_explore`, `07_vote`, `08_privacy` can start on that data; `04_detector` waits for the incident freeze (the list is never chosen from detector output), `05_labels` for the freeze and the deep samples
+- [ ] Upload round 2 (after the chain): `raw/daily/` again (replace), `raw/daily_valve/`, `raw/deep/`, `raw/valve_screen/`, `raw/first_day.json`, `labels/valve_periods.csv`, `work/`; then `02_clean` again; then delete the local copy (it holds SteamIDs)
 - [ ] Run `02_clean` in Colab with the team salt; the three of us compare the salt fingerprint
 - [ ] Deep samples phase 2 (alert days): after the incident freeze and the first `04_detector` run, the "deep samples" cells of `01_ingest`, then `02_clean` again
 
