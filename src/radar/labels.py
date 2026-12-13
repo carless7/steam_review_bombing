@@ -277,7 +277,14 @@ def chat_label(state: str, chat: ChatClient) -> dict:
 
 def classify_frame(df: pd.DataFrame, decision: DecisionClient | None = None, chat: ChatClient | None = None,
                    text_col: str = "review_clean", game_col: str | None = "game", log=print) -> pd.DataFrame:
-    """Decision model, keywords and (optionally) chat labels for every row; failures are recorded, not fatal."""
+    """Decision model, keywords and (optionally) chat labels for every row; a failed call is retried once,
+    then recorded in `dm_error` / `llm_error`, not fatal."""
+    def twice(f):
+        try:
+            return f()
+        except Exception:
+            return f()
+
     rows = []
     t0 = time.time()
     for i, (_, r) in enumerate(df.iterrows(), 1):
@@ -286,12 +293,12 @@ def classify_frame(df: pd.DataFrame, decision: DecisionClient | None = None, cha
         row = {"review_id": int(r.review_id), "kw_topic": keyword_topic(text)}
         if decision is not None:
             try:
-                row |= {f"dm_{k}": v for k, v in decision.classify(state).items()}
+                row |= {f"dm_{k}": v for k, v in twice(lambda: decision.classify(state)).items()}
             except Exception as e:
                 row["dm_error"] = repr(e)[:120]
         if chat is not None:
             try:
-                row |= {f"llm_{k}": v for k, v in chat_label(state, chat).items()}
+                row |= {f"llm_{k}": v for k, v in twice(lambda: chat_label(state, chat)).items()}
             except Exception as e:
                 row["llm_error"] = repr(e)[:120]
         rows.append(row)

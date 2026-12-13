@@ -49,6 +49,9 @@ VALVE_LEAF_DAYS = 7         # windows are halved down to <= 7 days; flagged wind
 VALVE_SPLIT_MIN = 50        # a window longer than 7 days is only split if it holds >= 50 removed reviews
 VALVE_MIN_PERIOD = 100      # a period counts as an incident with at least 100 reviews removed
 VALVE_WINDOW = (60, 14)     # daily series crawled from 60 days before to 14 days after a period
+# True only in the commit that freezes labels/incidents.csv (plan D12). Until then no notebook runs the
+# detector on the real series or draws the label sample from the list (plan section 4).
+INCIDENTS_FROZEN = False
 LAST_DAY = "2026-12-11"     # last complete UTC day of our data
 
 ALL_GAMES = {**CORE_GAMES,

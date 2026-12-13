@@ -17,6 +17,8 @@ Files here hold identifiers and labels only: never review text, never author fie
 | `source_url` | Required: news article that dates the incident; for `valve`, "valve-flag" (our filter comparison, `valve_periods.csv`) |
 | `notes` | Optional |
 
+**Freezing** = one commit that adds the last rows and sets `INCIDENTS_FROZEN = True` in `src/radar/config.py`. Until then `04_detector`, the detector cell of `08_privacy` and the label sample of `05_labels` refuse to run; the test suite fails if the flag is set on an empty list. If the Valve screen is late, see the proposal of 13 Dec in `docs/issues.md`.
+
 Checked by `detect.check_incidents` (the test suite fails on a malformed row; `04_detector` also checks `launch` against the first review day). Draft the Valve rows with `detect.valve_incident_rows(pd.read_csv('labels/valve_periods.csv'), detect.load_incidents('labels/incidents.csv'))`: a period that overlaps a news incident is named in `notes`; merging it (`source_type = both`, which dates to keep) is decided by hand.
 
 Candidates, with their sources and the inclusion rule: `incident_candidates.md` (news incidents of the six games, off-topic bombs of the extra games, on-topic collapses of other games) and `valve_periods.csv` (Valve-flagged periods found by the screen, plan D13).

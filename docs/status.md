@@ -1,6 +1,6 @@
 # Status: what is done and what is left
 
-Last update: Sun 13 Dec 2026, morning. Deadline: Thu 17 Dec. Decisions are in `docs/plan.md` (D1–D14), problems in `docs/issues.md`, the run order of the notebooks in the README. Tick a box and update the date when something changes.
+Last update: Sun 13 Dec 2026, afternoon. Deadline: Thu 17 Dec. Decisions are in `docs/plan.md` (D1–D14), problems in `docs/issues.md`, the run order of the notebooks in the README. Tick a box and update the date when something changes.
 
 Legend: [x] done · [~] in progress · [ ] to do. "Code" means written and tested offline (99 tests); "run" means executed on the real data with the team salt, with saved outputs.
 
@@ -26,7 +26,9 @@ Legend: [x] done · [~] in progress · [ ] to do. "Code" means written and teste
 **Notebooks (`notebooks/`, no outputs yet)**
 - [x] 01 ingest · 02 clean · 03 explore · 04 detector · 05 labels · 06 RAG · 07 vote · 08 privacy
 - [x] 02, 03, 04, 07 and 08 executed end to end on a temporary copy of the data with a dummy salt (code check only, not results)
-- [ ] 05 and 06 never executed: they need Ollama and a T4 GPU in Colab
+- [ ] 05 and 06 never executed: they need Ollama and a T4 GPU in Colab. Each now has a smoke-test cell with made-up reviews for the setup (06's embedding test passes on CPU; 05's decision model and chat were not tested: no Ollama here)
+- [x] 02, 03, 07 and 08 executed on a synthetic copy of round 1 only (no `deep/`, `daily_valve/`, `valve_screen/`, empty incident list): 0 problems, every cell runs (13 Dec, afternoon)
+- [x] Freeze gate: `INCIDENTS_FROZEN` in `radar/config.py` (see `labels/README.md`); `04_detector`, the detector cell of `08_privacy`, the 300 sample of `05_labels` (also needs the deep samples) and the RAG corpus of `06_rag` (deep samples) refuse to run before
 
 **Labels and inputs**
 - [x] `labels/incident_candidates.md`: candidates with sources (news incidents of the six games, off-topic bombs of the extra games, six on-topic collapses of other games), UTC start days and an inclusion rule written before the freeze
@@ -49,7 +51,7 @@ Legend: [x] done · [~] in progress · [ ] to do. "Code" means written and teste
 - [ ] Deep samples phase 2 (alert days): after the incident freeze and the first `04_detector` run, the "deep samples" cells of `01_ingest`, then `02_clean` again
 
 **Human work**
-- [ ] Verify the candidates and fill `labels/incidents.csv` (draft the Valve rows with `detect.valve_incident_rows`, check with `detect.check_incidents`: the test suite fails on a malformed row) (one row per incident, source URL required); add every Valve period of `valve_periods.csv` (`source_type = valve`, merged with a news incident of the same game when they overlap); decide the `topic_type` of the ambiguous ones (Helldivers 2 anti-cheat, Rome II, Overwatch 2 launch); **freeze: Sun 13 Dec 20:00**, committed
+- [ ] Verify the candidates and fill `labels/incidents.csv` (draft the Valve rows with `detect.valve_incident_rows`, check with `detect.check_incidents`: the test suite fails on a malformed row) (one row per incident, source URL required); add every Valve period of `valve_periods.csv` (`source_type = valve`, merged with a news incident of the same game when they overlap); decide the `topic_type` of the ambiguous ones (Helldivers 2 anti-cheat, Rome II, Overwatch 2 launch); **freeze: Sun 13 Dec 20:00**, committed with `INCIDENTS_FROZEN = True` (if the Valve screen is late: proposal of 13 Dec in `docs/issues.md`, to agree in the group)
 - [ ] Hand labels: 300 negatives with `05_labels`, 50 of them labelled twice; commit `labels/topics_hand.csv` (ids and labels only)
 - [ ] RAG test set: 30 answerable questions (each with its source review) + 10 unanswerable, written **before** the index is queried, in `labels/rag_questions.csv`
 - [ ] Precision check by hand of the detector episodes (verdict, cause, on/off-topic for episodes outside incidents); commit `labels/precision_check.csv`
