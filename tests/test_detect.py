@@ -255,6 +255,12 @@ class IncidentListTests(unittest.TestCase):
         problems = detect.check_incidents(self.ROOT / "labels" / "incidents.csv")
         self.assertEqual(problems, [], "fix labels/incidents.csv (rules in labels/README.md)")
 
+    def test_frozen_list_is_not_empty(self):
+        from radar.config import INCIDENTS_FROZEN
+        if INCIDENTS_FROZEN:
+            self.assertGreater(len(detect.load_incidents(self.ROOT / "labels" / "incidents.csv")), 0,
+                               "INCIDENTS_FROZEN is True but labels/incidents.csv has no rows")
+
     def test_bad_rows_are_reported(self):
         path = self.write([self.good(), self.good(topic_type="bomb", source_url="", end_day="2024-05-01")])
         problems = " | ".join(detect.check_incidents(path))

@@ -41,9 +41,9 @@ print(f"{len(rows)} files, problems: {bad or 'none'}")
 | `02_clean` | Yes | Run it once, as above |
 | `03_explore` | Yes | Core games are final |
 | `07_vote` (vote model, leakage experiment) | Yes | Final numbers: run it again after round 2 |
-| `08_privacy` (DP counts, k-anonymity, uniqueness) | Yes | Final release: run it again after round 2 |
+| `08_privacy` (DP counts, k-anonymity, uniqueness) | Yes | Final release: run it again after round 2. The DP counts are drawn once (core games are final, so the round-1 draw stays). The "detector on DP counts" cell is skipped until the freeze |
 | `labels/incidents.csv`, the news rows | Yes | Needs only `labels/incident_candidates.md` and the sources. Do **not** look at detector output before the freeze |
-| `05_labels`, `06_rag` setup (T4, Ollama, decision model, embedding model) | Yes | Setup and smoke tests only, not the real sample or index |
+| `05_labels`, `06_rag` setup (T4, Ollama, decision model, embedding model) | Yes | Only the setup cells and the smoke-test cell of each (made-up reviews, no data). The sample of 300 and the RAG corpus are drawn once and cached on Drive, so their cells refuse to run before the freeze and round 2 |
 
 ## What is still missing
 
