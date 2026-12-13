@@ -21,7 +21,7 @@ Candidates, with their sources and the inclusion rule: `incident_candidates.md` 
 
 ## `valve_periods.csv` (plan D13)
 
-Written by `python -m radar.crawl valve-screen` (in the data folder; copy it here): `appid, game, start_day, end_day, days_flagged, removed, removed_all_time`. Days with ≥ 10 reviews removed by Valve's filter, grouped when at most 2 unflagged days apart; periods with ≥ 100 removed reviews.
+Written by `python -m radar.crawl valve-screen` (in the data folder; copy it here): `appid, game, start_day, end_day, days, windows_flagged, removed, removed_all_time`. ≤ 7-day windows with ≥ 10 reviews removed by Valve's filter, grouped when less than a week apart; periods with ≥ 100 removed reviews; start and end = first and last day with ≥ 10 removed (plan D13).
 
 ## `topics_hand.csv` (track B, plan section 5)
 
