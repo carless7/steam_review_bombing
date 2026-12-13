@@ -34,7 +34,7 @@ class PublishTests(unittest.TestCase):
 
     def test_safe_outputs_are_copied(self):
         self.assertEqual(publish.publish(self.data, self.repo, log=lambda m: None), [])
-        copied = sorted(str(p.relative_to(self.repo)) for p in self.repo.rglob("*") if p.is_file())
+        copied = sorted(p.relative_to(self.repo).as_posix() for p in self.repo.rglob("*") if p.is_file())
         self.assertEqual(copied, ["labels/topics_hand.csv", "release/dp_daily_counts.csv",
                                   "results/detection_summary.json", "results/vote_comparison.csv"])
 
