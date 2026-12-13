@@ -25,8 +25,8 @@ from typing import Callable, Iterable, Iterator
 
 import requests
 
-from radar.config import (ALL_GAMES, CONTROL_GAMES, CORE_GAMES, EXTRA_GAMES, STEAMSPY_LISTS, VALVE_MAX_GAP,
-                          VALVE_MIN_DAY, VALVE_MIN_PERIOD, VALVE_WINDOW, LAST_DAY, data_dir)
+from radar.config import (ALL_GAMES, CONTROL_GAMES, CORE_GAMES, EXTRA_GAMES, STEAMSPY_LISTS, VALVE_LEAF_DAYS,
+                          VALVE_MIN_DAY, VALVE_SPLIT_MIN, VALVE_MIN_PERIOD, VALVE_WINDOW, LAST_DAY, data_dir)
 
 API = "https://api.steampowered.com/IUserReviewsService/GetAppReviews/v1/"
 BASE_PARAMS = {
@@ -313,38 +313,96 @@ class RemovedCounter:
         return self.total(first, last, 0) - self.total(first, last, 1)
 
 
-def flagged_days(counter: RemovedCounter, first: date, last: date, min_day: int = VALVE_MIN_DAY) -> dict[date, int]:
-    """Days with at least `min_day` reviews removed, found by halving windows: a window with fewer
-    removed reviews than min_day cannot contain such a day, so it is not split further."""
-    out: dict[date, int] = {}
+def flagged_windows(counter: RemovedCounter, first: date, last: date, min_removed: int = VALVE_MIN_DAY,
+                    split_min: int = VALVE_SPLIT_MIN, leaf_days: int = VALVE_LEAF_DAYS) -> list[tuple[date, date, int]]:
+    """Windows of at most `leaf_days` days with at least `min_removed` reviews removed by Valve's filter.
+
+    [first, last] is halved; a window longer than leaf_days is only split if it holds at least
+    `split_min` removed reviews (a wave of >= 2 * split_min split in two leaves one half with >= split_min,
+    so scattered noise is not followed down). Every flagged window is then extended to its neighbouring
+    leaf_days windows while they are flagged, to recover the whole wave."""
+    found = []
     stack = [(first, last)]
     while stack:
         a, b = stack.pop()
         r = counter.removed(a, b)
-        if r < min_day:
+        if (b - a).days + 1 <= leaf_days:
+            if r >= min_removed:
+                found.append((a, b, r))
             continue
-        if a == b:
-            out[a] = r
+        if r < split_min:
             continue
         mid = a + timedelta((b - a).days // 2)
         stack += [(mid + timedelta(1), b), (a, mid)]
-    return dict(sorted(out.items()))
+    out = sorted(found)
+
+    def free(a, b):
+        return a >= first and b <= last and all(b < x or a > y for x, y, _ in out)
+
+    for a, b, _ in sorted(found):
+        x = a                                        # extend to the left
+        while free(x - timedelta(leaf_days), x - timedelta(1)):
+            la, lb = x - timedelta(leaf_days), x - timedelta(1)
+            r = counter.removed(la, lb)
+            if r < min_removed:
+                break
+            out.append((la, lb, r))
+            x = la
+        y = b                                        # extend to the right
+        while free(y + timedelta(1), y + timedelta(leaf_days)):
+            ra, rb = y + timedelta(1), y + timedelta(leaf_days)
+            r = counter.removed(ra, rb)
+            if r < min_removed:
+                break
+            out.append((ra, rb, r))
+            y = rb
+    return sorted(out)
 
 
-def valve_periods(days: dict[date, int], max_gap: int = VALVE_MAX_GAP, min_period: int = VALVE_MIN_PERIOD) -> list[dict]:
-    """Flagged days with at most `max_gap` unflagged days between them form a period; periods with
-    fewer than `min_period` removed reviews are dropped (plan D13, fixed before the screen ran)."""
-    periods, cur = [], None
-    for d, r in sorted(days.items()):
-        if cur is not None and (d - cur["end"]).days <= max_gap + 1:
-            cur["end"], cur["removed"], cur["days_flagged"] = d, cur["removed"] + r, cur["days_flagged"] + 1
+def valve_periods(counter: RemovedCounter, windows: list[tuple[date, date, int]], min_period: int = VALVE_MIN_PERIOD,
+                  min_day: int = VALVE_MIN_DAY, max_gap: int = VALVE_LEAF_DAYS) -> list[dict]:
+    """Flagged windows less than a week apart form a period; periods with fewer than `min_period` removed
+    reviews are dropped. A kept period starts on the first day with at least `min_day` removed reviews,
+    scanning its windows day by day from the first one, and ends on the last such day, scanning from
+    the last window (if no day reaches min_day, the first and last days with any removed review)."""
+    groups: list[list[tuple[date, date, int]]] = []
+    for w in sorted(windows):
+        if groups and (w[0] - groups[-1][-1][1]).days <= max_gap:
+            groups[-1].append(w)
         else:
-            if cur is not None:
-                periods.append(cur)
-            cur = {"start": d, "end": d, "removed": r, "days_flagged": 1}
-    if cur is not None:
-        periods.append(cur)
-    return [p for p in periods if p["removed"] >= min_period]
+            groups.append([w])
+
+    def days_of(w):
+        return [w[0] + timedelta(i) for i in range((w[1] - w[0]).days + 1)]
+
+    periods = []
+    for g in groups:
+        removed = sum(w[2] for w in g)
+        if removed < min_period:
+            continue
+        seen: dict[date, int] = {}
+        start = end = None
+        for w in g:                                  # forwards, until a strong day is found
+            for d in days_of(w):
+                seen[d] = counter.removed(d, d)
+                if seen[d] >= min_day:
+                    start = d
+                    break
+            if start:
+                break
+        for w in reversed(g):                        # backwards, until a strong day is found
+            for d in reversed(days_of(w)):
+                seen.setdefault(d, counter.removed(d, d))
+                if seen[d] >= min_day:
+                    end = d
+                    break
+            if end:
+                break
+        if start is None:                            # no single day reaches min_day
+            weak = sorted(d for d, r in seen.items() if r > 0) or [g[0][0], g[-1][1]]
+            start, end = weak[0], weak[-1]
+        periods.append({"start": start, "end": end, "removed": removed, "windows_flagged": len(g)})
+    return periods
 
 
 def job_valve_screen(client, root, last, log=print):
@@ -356,19 +414,20 @@ def job_valve_screen(client, root, last, log=print):
         counter = RemovedCounter(client, appid, root / "raw" / "valve_screen" / f"{appid}.jsonl")
         total = counter.removed(EPOCH, last)
         if total >= VALVE_MIN_PERIOD:
-            periods = valve_periods(flagged_days(counter, EPOCH, last))
+            periods = valve_periods(counter, flagged_windows(counter, EPOCH, last))
             for p in periods:
                 rows.append({"appid": appid, "game": name, "start_day": p["start"].isoformat(),
-                             "end_day": p["end"].isoformat(), "days_flagged": p["days_flagged"],
-                             "removed": p["removed"], "removed_all_time": total})
+                             "end_day": p["end"].isoformat(), "days": (p["end"] - p["start"]).days + 1,
+                             "windows_flagged": p["windows_flagged"], "removed": p["removed"],
+                             "removed_all_time": total})
             log(f"  {name} ({appid}): {total:,} removed, {len(periods)} periods")
         if i % 25 == 0:
             log(f"  screened {i}/{len(games)} games")
     out = root / "labels" / "valve_periods.csv"
     out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=["appid", "game", "start_day", "end_day", "days_flagged", "removed",
-                                          "removed_all_time"])
+        w = csv.DictWriter(f, fieldnames=["appid", "game", "start_day", "end_day", "days", "windows_flagged",
+                                          "removed", "removed_all_time"])
         w.writeheader()
         w.writerows(rows)
     log(f"valve screen: {len(rows)} periods in {len({r['appid'] for r in rows})} games -> {out}")

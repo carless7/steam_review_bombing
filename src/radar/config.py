@@ -44,10 +44,11 @@ CONTROL_GAMES = {
 # Valve-flagged incidents (plan D13): games are screened from SteamSpy's public top-100 lists; their
 # flagged periods are found by the crawler (labels/valve_periods.csv), not chosen by us.
 STEAMSPY_LISTS = ("top100forever", "top100owned", "top100in2weeks")
-VALVE_MIN_DAY = 10          # a flagged day has at least 10 reviews removed by Valve's filter
-VALVE_MAX_GAP = 2           # flagged days with at most 2 unflagged days between them form one period
+VALVE_MIN_DAY = 10          # a flagged window (<= 7 days) and the start/end day have >= 10 reviews removed
+VALVE_LEAF_DAYS = 7         # windows are halved down to <= 7 days; flagged windows less than a week apart form one period
+VALVE_SPLIT_MIN = 50        # a window longer than 7 days is only split if it holds >= 50 removed reviews
 VALVE_MIN_PERIOD = 100      # a period counts as an incident with at least 100 reviews removed
-VALVE_WINDOW = (120, 30)    # daily series crawled from 120 days before to 30 days after a period
+VALVE_WINDOW = (60, 14)     # daily series crawled from 60 days before to 14 days after a period
 LAST_DAY = "2026-12-11"     # last complete UTC day of our data
 
 ALL_GAMES = {**CORE_GAMES,

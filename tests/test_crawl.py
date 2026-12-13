@@ -187,25 +187,45 @@ class CrawlTests(unittest.TestCase):
 class ValveScreenTests(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
-        # 3 reviews a day in May 2024, plus 200 on 10 May and 150 on 12 May; every 10th review is off-topic
+        # 3 reviews a day in May 2024, plus 600 on 10 May and 450 on 12 May; every 10th review is off-topic
         times = [ts(2024, 5, d, h) for d in range(1, 32) for h in (1, 12, 23)]
-        times += [ts(2024, 5, 10, 6) + 30 * i for i in range(200)] + [ts(2024, 5, 12, 6) + 30 * i for i in range(150)]
+        times += [ts(2024, 5, 10, 6) + 30 * i for i in range(600)] + [ts(2024, 5, 12, 6) + 30 * i for i in range(450)]
         self.api = FakeAPI(times)
 
-    def test_flagged_days_and_periods(self):
-        counter = crawl.RemovedCounter(client(self.api), 1, self.tmp / "valve_screen" / "1.jsonl")
-        days = crawl.flagged_days(counter, date(2010, 1, 1), date(2026, 12, 11))
-        self.assertEqual(sorted(days), [date(2024, 5, 10), date(2024, 5, 12)])
-        self.assertTrue(all(r >= 10 for r in days.values()))
-        self.assertLess(len(self.api.calls), 120)                     # halving, not a scan of 6,000 days
-        self.assertEqual(crawl.valve_periods(days), [])                # under 100 removed: not an incident
-        p = crawl.valve_periods(days, min_period=30)
-        self.assertEqual((p[0]["start"], p[0]["end"], p[0]["days_flagged"]), (date(2024, 5, 10), date(2024, 5, 12), 2))
-        self.assertEqual(crawl.valve_periods(days, max_gap=0, min_period=10)[0]["days_flagged"], 1)   # split by the gap
+    def test_flagged_windows_and_periods(self):
+        path = self.tmp / "valve_screen" / "1.jsonl"
+        counter = crawl.RemovedCounter(client(self.api), 1, path)
+        windows = crawl.flagged_windows(counter, date(2010, 1, 1), date(2026, 12, 11))
+        self.assertTrue(windows and all((b - a).days < 7 and r >= 10 for a, b, r in windows))
+        p = crawl.valve_periods(counter, windows)
+        self.assertEqual((p[0]["start"], p[0]["end"]), (date(2024, 5, 10), date(2024, 5, 12)))
+        self.assertGreaterEqual(p[0]["removed"], 100)
+        self.assertEqual(crawl.valve_periods(counter, windows, min_period=1000), [])     # too small for that rule
         calls = len(self.api.calls)
-        again = crawl.RemovedCounter(client(self.api), 1, self.tmp / "valve_screen" / "1.jsonl")
-        self.assertEqual(crawl.flagged_days(again, date(2010, 1, 1), date(2026, 12, 11)), days)
-        self.assertEqual(len(self.api.calls), calls)                   # resumed from the stored calls
+        again = crawl.RemovedCounter(client(self.api), 1, path)
+        self.assertEqual(crawl.valve_periods(again, crawl.flagged_windows(again, date(2010, 1, 1), date(2026, 12, 11))), p)
+        self.assertEqual(len(self.api.calls), calls)                                    # resumed from the stored calls
+
+    def test_a_long_period_is_cheap_and_noise_is_not_followed(self):
+        # like Borderlands 2: a 12-day wave in April 2019 (30 removed a day) and scattered small removals
+        # (30 in a day) in 2016, 2017 and 2018 that are not incidents
+        base = [ts(2016, 1, 1, 12) + 2 * 86400 * i for i in range(1950)]
+        burst = [ts(2019, 4, 3 + i) + 60 * k for i in range(12) for k in range(300)]
+        noise = [ts(y, 11, 22) + 60 * k for y in (2016, 2017, 2018) for k in range(300)]
+        offtopic = {x for i, x in enumerate(burst + noise) if i % 10 == 0}
+
+        class OnlyThese(FakeAPI):            # Valve removes only these reviews, as in real data
+            def get(self, url, params=None, timeout=None, allow_redirects=True):
+                r = super().get(url, params, timeout, allow_redirects)
+                if params["filter_offtopic_activity"] == 1:
+                    s, e = params["date_range_start"], params["date_range_end"]
+                    r._body["response"]["total_matching"] = sum(s <= x <= e and x not in offtopic for x in self.times)
+                return r
+        api = OnlyThese(base + burst + noise)
+        counter = crawl.RemovedCounter(client(api), 1, self.tmp / "valve_screen" / "2.jsonl")
+        p = crawl.valve_periods(counter, crawl.flagged_windows(counter, date(2010, 1, 1), date(2026, 12, 11)))
+        self.assertEqual([(x["start"], x["end"]) for x in p], [(date(2019, 4, 3), date(2019, 4, 14))])
+        self.assertLess(len(api.calls), 110)                 # halving to single days took over 200
 
     def test_universe_is_saved_once(self):
         class SteamSpy:
@@ -221,12 +241,12 @@ class ValveScreenTests(unittest.TestCase):
     def test_valve_windows_and_deep_days(self):
         (self.tmp / "labels").mkdir()
         (self.tmp / "labels" / "valve_periods.csv").write_text(
-            "appid,game,start_day,end_day,days_flagged,removed,removed_all_time\n"
-            "1,Fake,2024-05-10,2024-05-12,2,135,135\n553850,Helldivers 2,2024-05-03,2024-05-06,4,900,900\n",
+            "appid,game,start_day,end_day,days,windows_flagged,removed,removed_all_time\n"
+            "1,Fake,2024-05-10,2024-05-12,3,1,135,135\n553850,Helldivers 2,2024-05-03,2024-05-06,4,1,900,900\n",
             encoding="utf-8")
         crawl.job_valve_windows(client(self.api), self.tmp, date(2026, 12, 11), log=lambda m: None)
         labels = [r["label"] for r in crawl.read_raw(self.tmp / "raw" / "daily" / "1.jsonl")]
-        self.assertEqual((labels[0], labels[-1], len(labels)), ("2024-01-11", "2024-06-11", 153))   # -120 .. +30 days
+        self.assertEqual((labels[0], labels[-1], len(labels)), ("2024-03-11", "2024-05-26", 77))    # -60 .. +14 days
         self.assertFalse((self.tmp / "raw" / "daily" / "553850.jsonl").exists())                    # core: full history already
         deep = (self.tmp / "work" / "deep_days_valve.csv").read_text(encoding="utf-8").splitlines()
         self.assertEqual(deep[1], "1,2024-05-09,1_20240510")                                     # S - 1 ...
