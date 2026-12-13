@@ -51,12 +51,12 @@ The crawl continues on the laptop. These times are estimates in UTC (local time 
 
 | Missing data | Crawl step | Expected | Blocks |
 |---|---|---|---|
-| `labels/valve_periods.csv` (Valve-flagged periods of 109 games) | `valve-screen` | Sun 13, afternoon | The Valve rows of `labels/incidents.csv`, and so the **freeze (Sun 13, 20:00 local)**. It reaches everyone through **git**, as `labels/valve_periods.csv`, not Drive |
+| `labels/valve_periods.csv` (Valve-flagged periods of 109 games) | `valve-screen` | Sun 13, evening (about 18:00–20:30 local) | The Valve rows of `labels/incidents.csv`, and so the **freeze**. It reaches everyone through **git**, as `labels/valve_periods.csv`, not Drive |
 | `raw/daily/` days around every Valve period (extra and Valve games) | `valve-windows` | after the screen, about 1 h | Detector evaluation on the Valve incidents |
 | `raw/deep/` (negatives of every incident day: up to 5 pages of 100 from each of 4 six-hour windows) | `deep` (candidates, then Valve periods) | after the windows, about 2–3 h | `05_labels` (the 150 incident reviews of the 300 hand labels), on/off-topic of bursts, `06_rag` corpus (deep samples + 50,000 daily reviews) and its 30 + 10 test questions |
 | `raw/daily_valve/` (Cities: Skylines II, Cyberpunk 2077, day by day) | `valve-days` | about 40 min | Valve ground truth by day for the core games (on/off-topic goal) |
 | `raw/daily/105600.jsonl`, `413150.jsonl` (Terraria, Stardew Valley, Jul 2016 – Dec 2026) | `controls` | the last step, about 3 h | The store-wide discount of the detector before 2020, when only No Man's Sky among the core games has data (the extra games' windows fall there), so the **official `04_detector` run** |
-| `labels/incidents.csv`, frozen | human | Sun 13, 20:00 local | `04_detector` (evaluation) and the sample of the 300 hand labels |
+| `labels/incidents.csv`, frozen | human | when the Valve rows are in (Sun 13 night or Mon 14 morning) | `04_detector` (evaluation) and the sample of the 300 hand labels |
 
 ## Round 2: after the chain ends (expected Sun 13 late evening or Mon 14 morning)
 

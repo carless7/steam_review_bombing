@@ -38,7 +38,7 @@ Legend: [x] done · [~] in progress · [ ] to do. "Code" means written and teste
 ## 2. In progress
 
 - [x] Overnight crawl (12 Dec 22:05 → 13 Dec 03:23 UTC, 16,409 calls): full daily series of the six games, Valve weekly totals, five extra games; then Metro: Last Light Redux and the six on-topic games (1,539 calls)
-- [~] Restarted chain (13 Dec 10:53 UTC, after a Windows Update reboot at 04:13 UTC stopped the first one): **Valve screen** → windows around Valve periods → deep samples (candidates, then Valve periods) → rest of the Valve days (Cities: Skylines II from 671/1,498, then Cyberpunk 2077) → the two store-wide controls. About 9 hours in all; the Valve periods first (about 13:00–14:00 UTC), before the 20:00 freeze. Keep Windows updates paused until it ends.
+- [~] Restarted chain (13 Dec 10:53 UTC, after a Windows Update reboot at 04:13 UTC stopped the first one): **Valve screen** → windows around Valve periods → deep samples (candidates, then Valve periods) → rest of the Valve days (Cities: Skylines II from 671/1,498, then Cyberpunk 2077) → the two store-wide controls. The Valve screen is slower than planned (at 15:19 UTC: 49 of 109 games; PUBG, War Thunder and Dead by Daylight over 2,000 calls each); it should end about 17:00–19:30 UTC, and the rest of the chain takes several hours more. Keep Windows updates paused until it ends.
 
 ## 3. Left to do
 
@@ -51,7 +51,7 @@ Legend: [x] done · [~] in progress · [ ] to do. "Code" means written and teste
 - [ ] Deep samples phase 2 (alert days): after the incident freeze and the first `04_detector` run, the "deep samples" cells of `01_ingest`, then `02_clean` again
 
 **Human work**
-- [ ] Verify the candidates and fill `labels/incidents.csv` (draft the Valve rows with `detect.valve_incident_rows`, check with `detect.check_incidents`: the test suite fails on a malformed row) (one row per incident, source URL required); add every Valve period of `valve_periods.csv` (`source_type = valve`, merged with a news incident of the same game when they overlap); decide the `topic_type` of the ambiguous ones (Helldivers 2 anti-cheat, Rome II, Overwatch 2 launch); **freeze: Sun 13 Dec 20:00**, committed with `INCIDENTS_FROZEN = True` (if the Valve screen is late: proposal of 13 Dec in `docs/issues.md`, to agree in the group)
+- [ ] Verify the candidates and fill `labels/incidents.csv` (draft the Valve rows with `detect.valve_incident_rows`, check with `detect.check_incidents`: the test suite fails on a malformed row) (one row per incident, source URL required); add every Valve period of `valve_periods.csv` (`source_type = valve`, merged with a news incident of the same game when they overlap); decide the `topic_type` of the ambiguous ones (Helldivers 2 anti-cheat, Rome II, Overwatch 2 launch); **freeze: when the Valve rows are in** (planned Sun 13 Dec 20:00, moved because the Valve screen is late: `docs/issues.md`, 13 Dec), committed with `INCIDENTS_FROZEN = True`
 - [ ] Hand labels: 300 negatives with `05_labels`, 50 of them labelled twice; commit `labels/topics_hand.csv` (ids and labels only)
 - [ ] RAG test set: 30 answerable questions (each with its source review) + 10 unanswerable, written **before** the index is queried, in `labels/rag_questions.csv`
 - [ ] Precision check by hand of the detector episodes (verdict, cause, on/off-topic for episodes outside incidents); commit `labels/precision_check.csv`

@@ -2,7 +2,7 @@
 
 Files here hold identifiers and labels only: never review text, never author fields.
 
-## `incidents.csv` (track B, frozen on Sun 13 Dec 2026 20:00, see `docs/plan.md` D12)
+## `incidents.csv` (track B, frozen when the Valve rows are in, planned for Sun 13 Dec 2026 20:00, see `docs/plan.md` D12)
 
 | Column | Meaning |
 |---|---|

@@ -1,6 +1,6 @@
 # Incident candidates (input for `labels/incidents.csv`, track B)
 
-Web research of 12 Dec 2026 from news sources only, done **without access to any detector output**. Track B checks each row, opens the sources, and copies the confirmed ones into `labels/incidents.csv` before the freeze (Sun 13 Dec, 20:00).
+Web research of 12 Dec 2026 from news sources only, done **without access to any detector output**. Track B checks each row, opens the sources, and copies the confirmed ones into `labels/incidents.csv` before the freeze (planned Sun 13 Dec, 20:00; it waits for the Valve screen, see `docs/issues.md`).
 
 **Inclusion rule, fixed before the freeze:** every candidate whose start day is confirmed by a source enters the list. A candidate is dropped only for the reasons written here (no source for the start day, or reviews on another appid), **never because of what the detector shows**.
 
