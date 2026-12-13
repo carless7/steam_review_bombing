@@ -58,3 +58,13 @@ Found by the crawler, not chosen by us: `python -m radar.crawl valve-screen` scr
 Reference: Valve, *User Reviews Revisited* (15 Mar 2019), steamcommunity.com/games/593110/announcements/detail/1808664240333155775 — defines off-topic review activity (DRM and EULA complaints count as off-topic) and was not applied retroactively.
 
 Count if all confirmed: about 10 post-launch incidents in the six games, 5–6 off-topic in the extra games and 6 on-topic in other games (target ≥ 10), 4 launch incidents evaluated apart (D4), plus the Valve-flagged periods.
+
+## Verification of 13 Dec (news rows of `incidents.csv`, draft for track B)
+
+Articles read on 13 Dec, without access to any data or detector output. The day comes from the article's publish time plus wording such as "earlier today", so it holds to about ±1 day. The URLs are in `incidents.csv` (`source_url`, `notes`). Research note: `steam-review-bombing-incidents-start-days-from-news-sources` (research server).
+
+- **Changed:** `hd2_super_earth_2025` starts 2025-05-28 (GamesRadar counts 62 / 301 / 2,630 negatives on 27 / 28 / 29 May). `gta5_openiv_2017` starts 2017-06-15 and has no end date (no source dates the ~23 Jun end). `cp77_russia_2022` starts 2022-03-03 (TechRaptor: "kicked off earlier today"); no source dates reviews on 25 Feb.
+- **Confirmed:** `hd2_anticheat_2026` (1,667 negatives on 20 Oct, 19 the day before), `nms_waypoint_2022`, `firewatch_dmca_2017`, `rome2_generals_2018` (could be 22 Sep), `metro_epic_2019` (28 Jan = trigger day, the bulk falls on 29–30 Jan; one row per appid: `metro2033_epic_2019`, `metrolastlight_epic_2019`), `tekken8_season2_2025` (the maintenance time is confirmed by Bandai Namco), and the Overwatch 2 claim that about two thirds of the reviews were in Simplified Chinese.
+- **Check by hand before the freeze:** `hd2_roadmap_2026` has a single source (FRVR), and it was read only through a summariser.
+- **Dropped:** `hd2_warbond_2026`. No source dates the start; GameLuster gives only the peak (7 May 2026).
+- **Deep crawl:** after the move to 28 May, `hd2_super_earth_2025` needs 2025-05-27 (its S − 1) in `deep_days_candidates.csv`.
