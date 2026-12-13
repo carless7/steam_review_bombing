@@ -53,17 +53,26 @@ def save(name: str, obj, data: Path | None = None) -> Path:
     return path
 
 
+REPO_RESULTS = Path(__file__).resolve().parents[2] / "results"   # copies committed by `python -m radar.publish`
+
+
 def load(name: str, data: Path | None = None):
-    """Load results/<name> saved by `save`: a DataFrame (CSV) or a dict (JSON)."""
-    folder = results_dir(data)
-    if (folder / f"{name}.json").exists():
-        return json.loads((folder / f"{name}.json").read_text(encoding="utf-8"))
-    return pd.read_csv(folder / f"{name}.csv")
+    """Load results/<name> saved by `save`: a DataFrame (CSV) or a dict (JSON). Looks in the data folder
+    first, then in the repository's results/, so a plain clone reads the committed results."""
+    for folder in ((data or data_dir()) / "results", REPO_RESULTS):
+        if (folder / f"{name}.json").exists():
+            return json.loads((folder / f"{name}.json").read_text(encoding="utf-8"))
+        for ext in (".csv", ".csv.gz"):
+            if (folder / f"{name}{ext}").exists():
+                return pd.read_csv(folder / f"{name}{ext}")
+    raise FileNotFoundError(f"result {name!r} not in {(data or data_dir()) / 'results'} nor in {REPO_RESULTS}")
 
 
 def index(data: Path | None = None) -> pd.DataFrame:
     """The last save of every result, with time and commit."""
     log = results_dir(data) / "_log.csv"
+    if not log.exists():
+        log = REPO_RESULTS / "_log.csv"                  # a plain clone: the committed results
     if not log.exists():
         return pd.DataFrame(columns=["name", "file", "saved_at", "commit"])
     return pd.read_csv(log).drop_duplicates("name", keep="last").set_index("name")

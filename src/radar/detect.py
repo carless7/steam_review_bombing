@@ -128,7 +128,7 @@ def detect(series: pd.DataFrame, cfg: Config = PRIMARY) -> pd.DataFrame:
         g.insert(0, "appid", appid)
         g["observed"] = g.n.notna()
         g["share_neg"] = g.negative / g.n.where(g.n > 0)
-        dow = g.day.dt.dayofweek.to_numpy()
+        dow = g.day.dt.day_of_week.to_numpy()
         neg = causal_stats(np.log1p(g.negative.to_numpy(float)), dow, cfg)
         tot = causal_stats(np.log1p(g.n.to_numpy(float)), dow, cfg)
         g["base_days"] = neg.base_days
@@ -197,6 +197,68 @@ def load_incidents(path) -> pd.DataFrame:
     return inc
 
 
+INCIDENT_COLUMNS = ["incident_id", "appid", "game", "start_day", "end_day", "topic_type", "cause", "launch",
+                    "source_type", "source_url", "notes"]
+
+
+def check_incidents(path, series: pd.DataFrame | None = None, launch_days: int = 28) -> list[str]:
+    """Problems of labels/incidents.csv against the rules of labels/README.md (empty list = valid).
+    With `series` (silver daily_series), `launch` must be true exactly when the start is within
+    `launch_days` of the game's first day with a review (plan D4)."""
+    raw = pd.read_csv(path, dtype=str, keep_default_na=False)
+    if list(raw.columns) != INCIDENT_COLUMNS:
+        return [f"columns must be {INCIDENT_COLUMNS}, found {list(raw.columns)}"]
+    problems = []
+    for i, r in raw.iterrows():
+        where = f"row {i + 2} ({r.incident_id or 'no id'})"
+        if not r.incident_id.strip():
+            problems.append(f"{where}: incident_id is empty")
+        if not r.appid.strip().isdigit():
+            problems.append(f"{where}: appid {r.appid!r} is not a number")
+        start, end = pd.to_datetime(r.start_day, errors="coerce"), pd.to_datetime(r.end_day or r.start_day, errors="coerce")
+        if pd.isna(start) or pd.isna(end):
+            problems.append(f"{where}: start_day/end_day must be YYYY-MM-DD")
+        elif end < start:
+            problems.append(f"{where}: end_day before start_day")
+        if r.topic_type not in ("off_topic", "on_topic"):
+            problems.append(f"{where}: topic_type must be off_topic or on_topic")
+        if r.launch.lower() not in ("true", "false"):
+            problems.append(f"{where}: launch must be true or false")
+        if r.source_type not in ("news", "valve", "both"):
+            problems.append(f"{where}: source_type must be news, valve or both")
+        if not r.source_url.strip():
+            problems.append(f"{where}: source_url is required")
+    for dup in raw.incident_id[raw.incident_id.duplicated()].unique():
+        problems.append(f"incident_id {dup} is duplicated")
+    if series is not None and not problems:
+        first = series[series.n > 0].groupby("appid").day.min()
+        inc = load_incidents(path)
+        for _, r in inc[inc.appid.isin(first.index)].iterrows():
+            expected = (r.start_day - first[r.appid]).days < launch_days
+            if bool(r.launch) != expected:
+                problems.append(f"{r.incident_id}: launch should be {str(expected).lower()} (first review "
+                                f"{first[r.appid]:%Y-%m-%d}, start {r.start_day:%Y-%m-%d})")
+    return problems
+
+
+def valve_incident_rows(periods: pd.DataFrame, incidents: pd.DataFrame) -> pd.DataFrame:
+    """Draft incidents.csv rows for the Valve periods of labels/valve_periods.csv (plan D13), for track B
+    to review. A period that overlaps [S - 1, E + 1] of a listed incident of the same game is named in
+    `notes`: merging it (source_type = both, and which dates to keep) is a human decision."""
+    one = pd.Timedelta(days=1)
+    rows = []
+    for _, p in periods.iterrows():
+        s, e = pd.Timestamp(p.start_day), pd.Timestamp(p.end_day)
+        same = incidents[incidents.appid == int(p.appid)] if len(incidents) else incidents
+        over = same[(same.start_day - one <= e) & (same.end_day + one >= s)].incident_id.tolist() if len(same) else []
+        rows.append({"incident_id": f"valve_{int(p.appid)}_{s:%Y%m%d}", "appid": int(p.appid), "game": p.game,
+                     "start_day": f"{s:%Y-%m-%d}", "end_day": f"{e:%Y-%m-%d}", "topic_type": "off_topic",
+                     "cause": "Valve off-topic flag", "launch": "false", "source_type": "valve",
+                     "source_url": "valve-flag",
+                     "notes": f"{int(p.removed)} reviews removed" + (f"; overlaps {', '.join(over)}: merge?" if over else "")})
+    return pd.DataFrame(rows, columns=INCIDENT_COLUMNS)
+
+
 def evaluate(det: pd.DataFrame, incidents: pd.DataFrame, cfg: Config = PRIMARY) -> tuple[dict, pd.DataFrame]:
     """Per incident: detected (an alert in [S-1, S+1]), delay, peak z and share of [S, E] flagged.
 
@@ -228,9 +290,12 @@ def evaluate(det: pd.DataFrame, incidents: pd.DataFrame, cfg: Config = PRIMARY) 
                                       "share_of_days_flagged"])
     causal = per[per["group"] == "causal"]
     cold = per[per["group"] == "cold start"]
-    summary = {"incidents": len(per), "causal incidents": len(causal),
-               "detected (causal)": int(causal.detected.sum()) if len(causal) else 0,
+    hit = int(causal.detected.sum()) if len(causal) else 0
+    summary = {"incidents": len(per), "no data": int((per["group"] == "no data").sum()),
+               "causal incidents": len(causal),
+               "detected (causal)": hit,
                "recall (causal)": float(causal.detected.mean()) if len(causal) else np.nan,
+               "recall (causal) 95% CI": tuple(round(x, 3) for x in wilson(hit, len(causal))),
                "median delay, days": float(causal.delay_days.median()) if len(causal) else np.nan,
                "cold-start incidents": len(cold),
                "detected (cold start)": int(cold.detected.sum()) if len(cold) else 0,
@@ -370,20 +435,34 @@ def wilson(k: float, n: float, z: float = 1.96) -> tuple[float, float]:
 def precision(checked: pd.DataFrame) -> dict:
     """Precision from the hand check. `checked` = precision_sample output plus a `verdict` column
     ("explained" or "unexplained") on the checked rows. Far episodes not checked are represented
-    by the checked ones (weight = far episodes / far checked)."""
+    by the checked ones (weight = far episodes / far checked).
+
+    Per episode and per alert day (plan section 4): the per-day figures weight each episode by its
+    `days`. The interval uses the episodes actually judged (incident + checked) as its n, so a
+    sampled far stratum widens it instead of pretending every episode was checked."""
     total = len(checked)
     inc = int((checked.stratum == "incident").sum())
-    explained = 0.0
+    judged = inc
+    days = checked["days"].astype(float) if "days" in checked else pd.Series(1.0, index=checked.index)
+    explained = explained_days = 0.0
     for stratum in ("near", "far"):
         s = checked[checked.stratum == stratum]
         c = s[s.check & s.verdict.notna()]
+        judged += len(c)
         if len(c):
-            explained += (c.verdict == "explained").sum() * len(s) / len(c)
-    lo, hi = wilson(inc + explained, total)
+            ok = c.verdict == "explained"
+            explained += ok.sum() * len(s) / len(c)
+            explained_days += days[c.index][ok].sum() * days[s.index].sum() / days[c.index].sum()
+    p_event = (inc + explained) / total if total else np.nan
+    lo, hi = wilson(p_event * judged, judged) if total else (np.nan, np.nan)
+    all_days, inc_days = days.sum(), days[checked.stratum == "incident"].sum()
     return {"episodes": total, "incident episodes": inc, "explained (estimated)": round(explained, 1),
             "precision_bomb": inc / total if total else np.nan,
-            "precision_event": (inc + explained) / total if total else np.nan,
-            "precision_event 95% CI": (round(lo, 3), round(hi, 3))}
+            "precision_event": p_event,
+            "precision_event 95% CI": (round(lo, 3), round(hi, 3)),
+            "alert days": int(all_days),
+            "precision_bomb (days)": inc_days / all_days if all_days else np.nan,
+            "precision_event (days)": (inc_days + explained_days) / all_days if all_days else np.nan}
 
 
 CHECK_COLUMNS = ["verdict", "cause", "topic_type", "notes"]

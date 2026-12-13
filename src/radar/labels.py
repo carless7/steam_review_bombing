@@ -58,9 +58,10 @@ SPANISH_ENGLISH = {"english", "spanish", "latam"}     # Steam language codes; la
 
 
 def state_text(text: str, game: str | None = None, language: str | None = None) -> str:
-    """What the models read: the cleaned review, with the game and the declared language."""
-    head = f"Game: {game}\n" if game else ""
-    lang = f" ({language})" if language else ""
+    """What the models read: the cleaned review, with the game and the declared language.
+    A missing game or language (None, NaN: rows of the deep samples or screened games) is left out."""
+    head = f"Game: {game}\n" if isinstance(game, str) and game else ""
+    lang = f" ({language})" if isinstance(language, str) and language else ""
     return f"{head}Negative Steam review{lang}: {text}"
 
 
@@ -397,22 +398,35 @@ def lowest_threshold(conf, correct, target: float = 0.9) -> dict | None:
 def burst_windows(incidents: pd.DataFrame, episodes: pd.DataFrame | None = None,
                   check: pd.DataFrame | None = None, valve: pd.DataFrame | None = None) -> pd.DataFrame:
     """Bursts to label, with their ground truth: incidents (topic_type from the sources), alert episodes
-    outside incidents (topic_type from the hand check sheet) and weeks Valve removed (off_topic by Valve)."""
+    outside incidents (topic_type from the hand check sheet) and Valve's removed days (off_topic by Valve).
+
+    `valve` is silver/valve_daily.parquet (appid, day, removed). As in the Valve screen (plan D13), only
+    days with at least VALVE_MIN_DAY removed reviews count; days less than a week apart form one burst, and a run
+    that overlaps a listed incident of the same game is skipped (it is already scored as that incident)."""
+    from radar.config import VALVE_LEAF_DAYS, VALVE_MIN_DAY
+    one = pd.Timedelta(days=1)
+
+    def overlaps(appid, start, end):
+        return bool(((incidents.appid == appid) & (incidents.start_day - one <= end)
+                     & (incidents.end_day + one >= start)).any()) if len(incidents) else False
+
     rows = [{"burst_id": i.incident_id, "appid": int(i.appid), "start": i.start_day, "end": i.end_day,
              "truth": i.get("topic_type"), "source": "incident"} for _, i in incidents.iterrows()]
     if episodes is not None and len(episodes):
-        one = pd.Timedelta(days=1)
         truth = check.set_index("episode_id").topic_type if check is not None and "topic_type" in check else pd.Series(dtype=str)
         for _, e in episodes.iterrows():
-            inc = incidents[(incidents.appid == e.appid) & (incidents.start_day - one <= e.end) & (incidents.end_day + one >= e.start)]
-            if len(inc):
-                continue
-            rows.append({"burst_id": e.episode_id, "appid": int(e.appid), "start": e.start, "end": e.end,
-                         "truth": truth.get(e.episode_id, pd.NA), "source": "episode"})
+            if not overlaps(e.appid, e.start, e.end):
+                rows.append({"burst_id": e.episode_id, "appid": int(e.appid), "start": e.start, "end": e.end,
+                             "truth": truth.get(e.episode_id, pd.NA), "source": "episode"})
     if valve is not None and len(valve):
-        for _, w in valve[valve.removed > 0].iterrows():
-            rows.append({"burst_id": f"valve_{w.appid}_{w.week:%Y%m%d}", "appid": int(w.appid), "start": w.week,
-                         "end": w.week + pd.Timedelta(days=6), "truth": "off_topic", "source": "valve"})
+        v = valve[valve.removed >= VALVE_MIN_DAY].sort_values(["appid", "day"])
+        # as in the Valve screen, flagged days less than a week apart form one period
+        run = ((v.appid.diff() != 0) | (v.day.diff() > pd.Timedelta(days=VALVE_LEAF_DAYS))).cumsum()
+        for _, r in v.groupby(run):
+            appid, start, end = int(r.appid.iloc[0]), r.day.iloc[0], r.day.iloc[-1]
+            if not overlaps(appid, start, end):
+                rows.append({"burst_id": f"valve_{appid}_{start:%Y%m%d}", "appid": appid, "start": start,
+                             "end": end, "truth": "off_topic", "source": "valve"})
     return pd.DataFrame(rows, columns=["burst_id", "appid", "start", "end", "truth", "source"])
 
 

@@ -17,7 +17,7 @@ def make(appid, days=120, n_mean=200, p_neg=0.2, weekend_factor=1.0, seed=0, sta
     """A quiet game: Poisson daily reviews, binomial negatives."""
     rng = np.random.default_rng(seed)
     day = pd.date_range(start, periods=days)
-    lam = np.where(day.dayofweek >= 5, n_mean * weekend_factor, n_mean)
+    lam = np.where(day.day_of_week >= 5, n_mean * weekend_factor, n_mean)
     n = rng.poisson(lam)
     neg = rng.binomial(n, p_neg)
     return pd.DataFrame({"appid": appid, "day": day, "n": n, "negative": neg})
@@ -180,6 +180,9 @@ class EvaluationTests(unittest.TestCase):
         self.assertEqual(per.loc["other game", "group"], "no data")
         self.assertEqual((summary["causal incidents"], summary["detected (causal)"]), (2, 1))
         self.assertEqual(summary["recall (causal)"], 0.5)
+        self.assertEqual(summary["no data"], 1)
+        lo, hi = summary["recall (causal) 95% CI"]
+        self.assertTrue(0 < lo < 0.5 < hi < 1)
 
     def test_empty_incident_list(self):
         summary, per = detect.evaluate(self.det, self.inc.iloc[0:0])
@@ -203,6 +206,59 @@ class EvaluationTests(unittest.TestCase):
         p = detect.precision(s)
         self.assertAlmostEqual(p["precision_bomb"], 1 / 200)
         self.assertAlmostEqual(p["precision_event"], 1.0)
+        lo, _ = p["precision_event 95% CI"]
+        self.assertLess(lo, detect.wilson(200, 200)[0])          # 113 judged, not 200: a wider interval
+
+    def test_precision_per_day(self):
+        sheet = pd.DataFrame({"stratum": ["incident", "near", "near"], "check": [False, True, True],
+                              "days": [4, 1, 5], "verdict": [None, "explained", "unexplained"]})
+        p = detect.precision(sheet)
+        self.assertAlmostEqual(p["precision_bomb"], 1 / 3)
+        self.assertAlmostEqual(p["precision_bomb (days)"], 4 / 10)
+        self.assertAlmostEqual(p["precision_event (days)"], 5 / 10)
+        self.assertEqual(p["alert days"], 10)
+
+
+@unittest.skipUnless(HAS_PANDAS, "needs pandas")
+class IncidentListTests(unittest.TestCase):
+    """labels/incidents.csv is the pre-registered ground truth: a malformed row must not reach the freeze."""
+    ROOT = __import__("pathlib").Path(__file__).resolve().parents[1]
+
+    def write(self, rows):
+        import tempfile
+        path = __import__("pathlib").Path(tempfile.mkdtemp()) / "incidents.csv"
+        pd.DataFrame(rows, columns=detect.INCIDENT_COLUMNS).to_csv(path, index=False)
+        return path
+
+    def good(self, **kw):
+        return {"incident_id": "hd2_psn_2024", "appid": 553850, "game": "Helldivers 2", "start_day": "2024-05-03",
+                "end_day": "2024-05-06", "topic_type": "off_topic", "cause": "PSN", "launch": "false",
+                "source_type": "news", "source_url": "kotaku.com/x", "notes": ""} | kw
+
+    def test_committed_incident_list_is_valid(self):
+        problems = detect.check_incidents(self.ROOT / "labels" / "incidents.csv")
+        self.assertEqual(problems, [], "fix labels/incidents.csv (rules in labels/README.md)")
+
+    def test_bad_rows_are_reported(self):
+        path = self.write([self.good(), self.good(topic_type="bomb", source_url="", end_day="2024-05-01")])
+        problems = " | ".join(detect.check_incidents(path))
+        for text in ("topic_type", "source_url is required", "end_day before start_day", "duplicated"):
+            self.assertIn(text, problems)
+
+    def test_launch_flag_follows_the_first_review(self):
+        series = make(553850, start="2024-02-08")
+        path = self.write([self.good(), self.good(incident_id="hd2_launch", start_day="2024-02-10", launch="false")])
+        self.assertEqual(len(detect.check_incidents(path, series)), 1)
+
+    def test_valve_rows_name_overlaps(self):
+        inc = detect.load_incidents(self.write([self.good()]))
+        periods = pd.DataFrame([{"appid": 553850, "game": "Helldivers 2", "start_day": "2024-05-04", "end_day": "2024-05-05",
+                                 "removed": 900}, {"appid": 553850, "game": "Helldivers 2",
+                                                   "start_day": "2025-01-01", "end_day": "2025-01-03", "removed": 150}])
+        rows = detect.valve_incident_rows(periods, inc)
+        self.assertIn("overlaps hd2_psn_2024", rows.notes[0])
+        self.assertNotIn("overlaps", rows.notes[1])
+        self.assertEqual(detect.check_incidents(self.write(rows.to_dict("records"))), [])
 
 
 if __name__ == "__main__":

@@ -434,7 +434,7 @@ def job_valve_screen(client, root, last, log=print):
 
 
 def job_valve_windows(client, root, last, log=print):
-    """Daily series from 120 days before to 30 days after every Valve period (games without full history),
+    """Daily series from 60 days before to 14 days after every Valve period (VALVE_WINDOW) (games without full history),
     and the list of period days for the deep samples (work/deep_days_valve.csv)."""
     import csv
     path = root / "labels" / "valve_periods.csv"

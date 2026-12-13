@@ -92,7 +92,7 @@ Tracks (proposed, swap if you prefer): **A Carles** (data and detector), **B Mat
 
 **Metrics:** macro-F1 over the 8 topics (argmax, no threshold) for decision model vs keywords, overall and split into English/Spanish vs other languages; accuracy and κ for `about_game`. The auto-accept threshold is a policy: coverage/accuracy curve as in session 2 Exercise 6, operating point at ≥ 90 % accuracy on the automated reviews.
 
-**On/off-topic of a burst:** negatives of the burst's days (deep sample, ≤ 500); off-topic if ≥ 50 % have `about_game = no`. Ground truth: the incident list (from sources), Valve's removed days (D2) and a hand label for alert episodes outside incidents (set during the precision check). Agreement and Cohen's κ; target ≥ 80 % agreement (unchanged).
+**On/off-topic of a burst:** negatives of the burst's days (deep sample, ≤ 500); off-topic if ≥ 50 % have `about_game = no`. Ground truth: the incident list (from sources), Valve's removed days (D2; days with ≥ 10 removed reviews as in D13, days less than a week apart as one burst, runs already in the incident list not counted twice; clarified 13 Dec, issues log) and a hand label for alert episodes outside incidents (set during the precision check). Agreement and Cohen's κ; target ≥ 80 % agreement (unchanged).
 
 ## 6. Review Q&A (RAG)
 
@@ -115,6 +115,7 @@ Tracks (proposed, swap if you prefer): **A Carles** (data and detector), **B Mat
 - **Stated honestly:** the guarantee is ε = 1 per account and game; an account that reviewed k of our games has kε in total.
 - **Review-level table (k-anonymous):** game, month, language (rare languages → `other`), `voted_up`, playtime-at-review band, `num_reviews` band, purchase flags. k ≥ 5 on (game, month, language, both bands); classes below 5 are suppressed and the suppression rate is reported. No text, `review_id`, exact time or author hash (D10).
 - **Information loss:** relative error by day size (target < 10 % on days with > 100 reviews), uniqueness before/after as in §5.2.14, and recall of the detector on DP counts vs exact counts.
+- The noise is drawn once, without a fixed seed (a seed in a public repo would let anyone remove it); the saved release file is the reproducible record and later runs read it back (13 Dec, issues log).
 - Laplace is implemented with numpy for teaching; production would use OpenDP (session 0, 7.4).
 
 ## 9. Schedule

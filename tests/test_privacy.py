@@ -41,12 +41,24 @@ class DPTests(unittest.TestCase):
 
     def test_post_processing_invariants(self):
         s = pd.concat([series(HD2, n_mean=3), series(OW2, seed=1)], ignore_index=True)
-        dp = privacy.dp_daily_counts(s)
+        dp = privacy.dp_daily_counts(s, seed=42)
         self.assertTrue((dp.n_dp >= 0).all() and (dp.negative_dp >= 0).all())
         self.assertTrue((dp.negative_dp <= dp.n_dp).all())
         self.assertEqual(dp.n_dp.dtype.kind, "i")
-        pd.testing.assert_frame_equal(dp, privacy.dp_daily_counts(s))            # same seed, same release
+        pd.testing.assert_frame_equal(dp, privacy.dp_daily_counts(s, seed=42))   # same seed, same draw (tests only)
         self.assertFalse(dp.n_dp.equals(privacy.dp_daily_counts(s, seed=7).n_dp))
+        # the release itself is unseeded: the code in a public repo must not replay its noise
+        self.assertFalse(privacy.dp_daily_counts(s).n_dp.equals(privacy.dp_daily_counts(s).n_dp))
+
+    def test_topic_counts_release_every_cell(self):
+        lab = pd.DataFrame({"review_id": [1, 2, 2, 3], "appid": HD2, "topic": ["servers", "servers", "servers", "bugs"],
+                            "day": pd.to_datetime(["2024-05-04", "2024-05-04", "2024-05-04", "2024-05-05"])})
+        out = privacy.dp_topic_counts(lab, seed=0)
+        self.assertEqual(len(out), 2 * 8)                                  # every topic of every day, zeros too
+        exact = out.set_index(["day", "topic"])["count"]
+        self.assertEqual(exact[(pd.Timestamp("2024-05-04"), "servers")], 2)   # review 2 counted once
+        self.assertEqual(int(exact.sum()), 3)
+        self.assertTrue((out.count_dp >= 0).all())
 
     def test_public_file_has_no_exact_counts(self):
         pub = privacy.public_counts(privacy.dp_daily_counts(series(HD2)))

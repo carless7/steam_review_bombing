@@ -132,6 +132,7 @@ params = {"appid": appid, "cursor": cursor, "num_per_page": 100,
   2. After `labels/incidents.csv` is frozen: `04_detector` → the "deep samples" cells of `01_ingest` → `02_clean` again (adds `silver/deep_reviews`).
   3. `05_labels` and `06_rag` on a **T4 GPU** runtime (Ollama in the VM) → `07_vote` → `08_privacy` (topic counts need `05_labels`).
   4. `deliverable2.ipynb` reads the saved outputs.
+  5. **Publish into the repo:** `python -m radar.publish` (in Colab: `!cd /content/steam_review_bombing && PYTHONPATH=src python -m radar.publish`, or locally with `$RADAR_DATA` pointing at a copy of the Drive folder), then commit `results/`, `release/` and `labels/`. It copies only the metric tables, the privacy release and the ID-only label files, and refuses to write anything with a SteamID, text or author column, a `review_id` outside `labels/`, or exact counts in `release/` (the test suite runs the same check on what is committed). `results.load` reads the repo's `results/` when the data folder is absent, so a clone has every result without a rerun. Raw, bronze and silver never go into git.
 
 ## 7. Course material (`resources/`, not in git)
 
@@ -148,6 +149,8 @@ deliverable2.ipynb        THE deliverable: the proposal (sections 1–7) + secti
 notebooks/                one notebook per stage (01_ingest, 02_clean, 03_explore, 04_detector, 05_labels, 06_rag, 07_vote, 08_privacy), each with one owner
 src/radar/                importable code used by the notebooks (crawl, clean, detect, labels, rag, vote, privacy)
 labels/                   incidents.csv (with a source URL per incident), hand labels (review_id + label only)
+results/                  metric tables of every stage notebook, copied by `python -m radar.publish`
+release/                  the privacy release (DP counts, k-anonymous table), copied by `python -m radar.publish`
 docs/                     proposal.ipynb, digest.md, plan.md (plan and decisions), status.md (done / left), issues.md (log every problem the day it happens, for 8.3)
 resources/                course material (gitignored)
 data/                     local scratch only (gitignored)
