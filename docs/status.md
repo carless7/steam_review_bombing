@@ -1,8 +1,8 @@
 # Status: what is done and what is left
 
-Last update: Sat 12 Dec 2026, night. Deadline: Thu 17 Dec. Decisions are in `docs/plan.md` (D1–D13), problems in `docs/issues.md`, the run order of the notebooks in the README. Tick a box and update the date when something changes.
+Last update: Sun 13 Dec 2026, morning. Deadline: Thu 17 Dec. Decisions are in `docs/plan.md` (D1–D13), problems in `docs/issues.md`, the run order of the notebooks in the README. Tick a box and update the date when something changes.
 
-Legend: [x] done · [~] in progress · [ ] to do. "Code" means written and tested offline (79 tests); "run" means executed on the real data with the team salt, with saved outputs.
+Legend: [x] done · [~] in progress · [ ] to do. "Code" means written and tested offline (96 tests); "run" means executed on the real data with the team salt, with saved outputs.
 
 ## 1. Done
 
@@ -20,6 +20,8 @@ Legend: [x] done · [~] in progress · [ ] to do. "Code" means written and teste
 - [x] `vote.py`: legal vs leaky features, time split, baseline, logistic regression, gradient boosting, leakage experiment
 - [x] `privacy.py`: Laplace DP daily counts, k ≥ 5 review table, information loss, detector on DP counts, uniqueness
 - [x] `results.py`: every notebook saves its metrics to `results/` (with time and commit) for the deliverable
+- [x] `publish.py`: copies the publishable outputs (results, privacy release, ID-only labels) into the repo after a safety check; `results.load` reads them from a plain clone
+- [x] Gap review of 13 Dec (issues log): series start at the first review (cold start in Valve windows), incident-list check and Valve-row drafts, Valve ground truth by days, per-day precision and intervals, DP release drawn once without a seed, DP topic counts, no "Game: nan" in the model input
 
 **Notebooks (`notebooks/`, no outputs yet)**
 - [x] 01 ingest · 02 clean · 03 explore · 04 detector · 05 labels · 06 RAG · 07 vote · 08 privacy
@@ -46,7 +48,7 @@ Legend: [x] done · [~] in progress · [ ] to do. "Code" means written and teste
 - [ ] Deep samples phase 2 (alert days): after the incident freeze and the first `04_detector` run, the "deep samples" cells of `01_ingest`, then `02_clean` again
 
 **Human work**
-- [ ] Verify the candidates and fill `labels/incidents.csv` (one row per incident, source URL required); add every Valve period of `valve_periods.csv` (`source_type = valve`, merged with a news incident of the same game when they overlap); decide the `topic_type` of the ambiguous ones (Helldivers 2 anti-cheat, Rome II, Overwatch 2 launch); **freeze: Sun 13 Dec 20:00**, committed
+- [ ] Verify the candidates and fill `labels/incidents.csv` (draft the Valve rows with `detect.valve_incident_rows`, check with `detect.check_incidents`: the test suite fails on a malformed row) (one row per incident, source URL required); add every Valve period of `valve_periods.csv` (`source_type = valve`, merged with a news incident of the same game when they overlap); decide the `topic_type` of the ambiguous ones (Helldivers 2 anti-cheat, Rome II, Overwatch 2 launch); **freeze: Sun 13 Dec 20:00**, committed
 - [ ] Hand labels: 300 negatives with `05_labels`, 50 of them labelled twice; commit `labels/topics_hand.csv` (ids and labels only)
 - [ ] RAG test set: 30 answerable questions (each with its source review) + 10 unanswerable, written **before** the index is queried, in `labels/rag_questions.csv`
 - [ ] Precision check by hand of the detector episodes (verdict, cause, on/off-topic for episodes outside incidents); commit `labels/precision_check.csv`
@@ -62,6 +64,7 @@ Legend: [x] done · [~] in progress · [ ] to do. "Code" means written and teste
 **Deliverable and talk**
 - [ ] `deliverable2.ipynb` section 8: 8.1 implementation per pipeline step, 8.2 results per goal (read from `results/`), 8.3 issues (from `docs/issues.md`), 8.4 conclusions and future work
 - [ ] Update the "Use of generative AI" note at the top of `deliverable2.ipynb`
+- [ ] After the runs: `python -m radar.publish`, then commit `results/`, `release/` and `labels/` (README §6)
 - [ ] Every number in the text and the slides checked against a saved output
 - [ ] Slides and a 10–15 min talk; rehearsal
 - [ ] Delivery on Thu 17 Dec

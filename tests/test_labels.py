@@ -61,6 +61,10 @@ class FakeChat:
 
 @unittest.skipUnless(HAS_DEPS, "needs pandas, scikit-learn and requests")
 class KeywordAndMetricTests(unittest.TestCase):
+    def test_state_text_leaves_out_missing_game(self):
+        self.assertEqual(labels.state_text("crash", float("nan"), None), "Negative Steam review: crash")
+        self.assertTrue(labels.state_text("crash", "Helldivers 2", "english").startswith("Game: Helldivers 2\n"))
+
     def test_keyword_baseline_english_and_spanish(self):
         cases = {"Constant stutter and crashes": "performance",
                  "El juego tiene muchos fallos": "bugs",
@@ -218,9 +222,15 @@ class BurstTests(unittest.TestCase):
                             {"episode_id": "1_20240806", "appid": 1, "start": pd.Timestamp("2024-08-06"),
                              "end": pd.Timestamp("2024-08-07")}])
         check = pd.DataFrame({"episode_id": ["1_20240806"], "topic_type": ["on_topic"]})
-        valve = pd.DataFrame({"appid": [2], "week": [pd.Timestamp("2023-01-02")], "removed": [40]})
+        d = pd.Timestamp
+        valve = pd.DataFrame({"appid": [2, 2, 2, 2, 2, 1],
+                              "day": [d("2023-01-02"), d("2023-01-03"), d("2023-01-04"), d("2023-01-09"), d("2023-03-01"),
+                                      d("2024-05-04")],
+                              "removed": [40, 12, 3, 15, 9, 500]})
         b = labels.burst_windows(inc, eps, check, valve).set_index("burst_id")
-        self.assertEqual(list(b.index), ["psn", "1_20240806", "valve_2_20230102"])   # overlapping episode dropped
+        # overlapping episode and Valve days dropped (already the incident); days under 10 removed are not truth
+        self.assertEqual(list(b.index), ["psn", "1_20240806", "valve_2_20230102"])
+        self.assertEqual(b.loc["valve_2_20230102", "end"], d("2023-01-09"))         # 6 days apart: one period (D13)
         self.assertEqual(b.loc["1_20240806", "truth"], "on_topic")
         self.assertEqual(b.loc["valve_2_20230102", "truth"], "off_topic")
         rev = pd.DataFrame({"review_id": [1, 2, 3], "appid": 1, "voted_up": [False, True, False],

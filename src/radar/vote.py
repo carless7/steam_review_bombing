@@ -118,7 +118,7 @@ def build_features(reviews: pd.DataFrame, first_day: dict[int, pd.Timestamp], cu
         out[col] = _as_float(r[col])
     out["language_top"] = lang.where(lang.isin(top), "other").to_numpy()
     out["game"] = r.appid.astype(int).map(CORE_GAMES).astype(str).to_numpy()
-    out["weekday"] = created.dt.dayofweek.astype(str).to_numpy()
+    out["weekday"] = created.dt.day_of_week.astype(str).to_numpy()
 
     out["log_playtime_forever"] = _log1p(r.playtime_forever)
     out["log_playtime_last_two_weeks"] = _log1p(r.playtime_last_two_weeks)

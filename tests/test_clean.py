@@ -135,6 +135,17 @@ class PipelineTests(unittest.TestCase):
             cols = set(pd.read_parquet(p).columns)
             self.assertFalse(cols & {"steamid", "hardware", "deck_playtime_at_review"}, p)
 
+    def test_series_starts_on_the_first_review_day(self):
+        # a window crawled before the release (Valve windows start 60 days before a period): zero days
+        # before the first review would be a fake "warm" baseline for the detector (plan D4)
+        early = [record(553850, date(2024, 5, 1), [], total=0, negative=0),
+                 record(553850, date(2024, 5, 2), [], total=0, negative=0)]
+        write(self.raw / "daily" / "553850.jsonl", early + self.days)
+        self.assertEqual(self.run_all(), [])
+        series = pd.read_parquet(self.root / "silver" / "daily_series.parquet")
+        self.assertEqual(series.day.min(), pd.Timestamp("2024-05-03"))
+        self.assertEqual(series.n.tolist(), [2, 0, 150])             # zero days after the first review stay
+
     def test_missing_day_is_reported(self):
         write(self.raw / "daily" / "553850.jsonl", [self.days[0], self.days[2]])
         self.assertTrue(any("1 days missing" in p for p in self.run_all()))

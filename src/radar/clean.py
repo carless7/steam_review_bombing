@@ -263,6 +263,14 @@ def build_silver(out: Path, log=print) -> list[str]:
         "sample_n": d.n_in_page.astype("int16"),
     }).sort_values(["appid", "day"]).reset_index(drop=True)
     series["share_neg"] = (series.negative / series.n.where(series.n > 0)).astype("float64")
+    # a game's series starts on its first day with a review: windows crawled before a release (Valve
+    # windows start 60 days before a period) would give the detector a baseline of zeros, so a launch
+    # would look "warm" instead of going to the cold-start rule (plan D4)
+    first = series[series.n > 0].groupby("appid").day.min()
+    before = len(series)
+    series = series[series.day >= series.appid.map(first)].reset_index(drop=True)
+    if len(series) < before:
+        log(f"daily_series: {before - len(series):,} game-days before the first review dropped")
     for appid, g in series[series.core].groupby("appid"):     # full history only for the core games;
         expected = (g.day.max() - g.day.min()).days + 1       # the others are windows, gaps are expected
         if len(g) != expected:

@@ -3,7 +3,7 @@
 Two public products, and how much information they lose:
 - DP daily counts per game and day: total reviews (ε = 0.5) and negatives (ε = 0.3), Laplace noise with
   scale sensitivity/ε, rounded, clipped at 0, negatives ≤ total (post-processing keeps the guarantee).
-  Topic counts of flagged days use ε = 0.2 with `dp_counts`. Sensitivity 1: one review per account and
+  Topic counts of flagged days use ε = 0.2 (`dp_topic_counts`). Sensitivity 1: one review per account and
   game, each review in one day, so the days compose in parallel and the three query types add up to
   ε = 1 per account and game (an account that reviewed k of our games has kε in total).
 - A k-anonymous review-level table (k ≥ 5) on (game, month, language, playtime band, reviews band), with
@@ -20,7 +20,7 @@ from radar import detect
 from radar.config import ALL_GAMES
 
 EPSILON = {"daily total": 0.5, "daily negatives": 0.3, "topic counts": 0.2}   # per game and month, sum 1
-SEED = 42
+SEED = None    # fresh OS entropy for every release: a seed in a public repo would let anyone replay the noise
 K = 5
 RARE_LANGUAGE_SHARE = 0.01      # languages under 1 % of the released records are published as "other"
 QI = ["game", "month", "language", "playtime_band", "reviews_band"]
@@ -47,13 +47,31 @@ def dp_counts(counts, epsilon: float, rng: np.random.Generator) -> np.ndarray:
 
 
 def dp_daily_counts(series: pd.DataFrame, eps_total: float = EPSILON["daily total"],
-                    eps_negative: float = EPSILON["daily negatives"], seed: int = SEED) -> pd.DataFrame:
-    """Exact and DP daily counts side by side (the exact ones never leave the project; see public_counts)."""
+                    eps_negative: float = EPSILON["daily negatives"], seed: int | None = SEED) -> pd.DataFrame:
+    """Exact and DP daily counts side by side (the exact ones never leave the project; see public_counts).
+    Pass a seed only in tests: the published draw must not be reproducible from the code."""
     rng = np.random.default_rng(seed)
     s = series[["appid", "day", "n", "negative"]].sort_values(["appid", "day"]).reset_index(drop=True)
     s["n_dp"] = dp_counts(s.n, eps_total, rng)
     s["negative_dp"] = np.minimum(dp_counts(s.negative, eps_negative, rng), s.n_dp)   # post-processing
     return s
+
+
+def dp_topic_counts(labelled: pd.DataFrame, epsilon: float = EPSILON["topic counts"],
+                    seed: int | None = SEED) -> pd.DataFrame:
+    """ε-DP topic counts per game and flagged day (plan section 8). `labelled`: one row per review with
+    appid, day, topic. Every topic of every (game, day) is released, zeros included: leaving out the
+    empty cells would reveal which topics nobody wrote about. Sensitivity 1: each review has one topic
+    and one day, so the cells compose in parallel."""
+    from radar.labels import TOPIC_NAMES
+    r = labelled.drop_duplicates("review_id") if "review_id" in labelled else labelled
+    counts = r.groupby(["appid", "day", "topic"]).size()
+    keys = r[["appid", "day"]].drop_duplicates()
+    grid = pd.MultiIndex.from_tuples([(a, d, t) for a, d in keys.itertuples(index=False) for t in TOPIC_NAMES],
+                                     names=["appid", "day", "topic"])
+    out = counts.reindex(grid, fill_value=0).rename("count").reset_index()
+    out["count_dp"] = dp_counts(out["count"], epsilon, np.random.default_rng(seed))
+    return out
 
 
 def public_counts(dp: pd.DataFrame) -> pd.DataFrame:
@@ -102,10 +120,11 @@ def information_loss(dp: pd.DataFrame, bins=SIZE_BINS) -> tuple[pd.DataFrame, di
     return table, target
 
 
-def detector_on_dp(series: pd.DataFrame, incidents: pd.DataFrame, seed: int = SEED,
-                   cfg: detect.Config = detect.PRIMARY) -> tuple[pd.DataFrame, float]:
-    """The detector on exact vs DP counts: evaluation summaries and Jaccard agreement of alert days."""
-    dp = dp_daily_counts(series, seed=seed)
+def detector_on_dp(series: pd.DataFrame, incidents: pd.DataFrame, seed: int | None = SEED,
+                   cfg: detect.Config = detect.PRIMARY, dp: pd.DataFrame | None = None) -> tuple[pd.DataFrame, float]:
+    """The detector on exact vs DP counts: evaluation summaries and Jaccard agreement of alert days.
+    Pass `dp` (dp_daily_counts output) to evaluate the draw that is actually published."""
+    dp = dp_daily_counts(series, seed=seed) if dp is None else dp
     exact = detect.detect(dp[["appid", "day", "n", "negative"]], cfg)
     noisy = detect.detect(dp[["appid", "day"]].assign(n=dp.n_dp, negative=dp.negative_dp), cfg)
     se, _ = detect.evaluate(exact, incidents, cfg)
