@@ -300,7 +300,26 @@ def evaluate(det: pd.DataFrame, incidents: pd.DataFrame, cfg: Config = PRIMARY) 
                "cold-start incidents": len(cold),
                "detected (cold start)": int(cold.detected.sum()) if len(cold) else 0,
                "alert days": int(det.alert.sum()), "episodes": len(episodes(det))}
+    summary |= game_recall(per)[0]
     return summary, per
+
+
+def game_recall(per: pd.DataFrame, n_boot: int = 2000, seed: int = 42) -> tuple[dict, pd.DataFrame]:
+    """Recall of each game over its causal incidents, and the mean over games, where each game weighs the
+    same (plan D14), with a 95 % percentile interval from a bootstrap that resamples games."""
+    causal = per[per["group"] == "causal"]
+    by = (causal.assign(detected=causal.detected.astype(bool)).groupby("appid")
+          .detected.agg(incidents="size", detected="sum"))
+    by["recall"] = by.detected / by.incidents
+    if by.empty:
+        return {"games (causal)": 0, "recall, mean over games": np.nan,
+                "recall, mean over games 95% CI": (np.nan, np.nan), "largest game's share of causal incidents": np.nan}, by
+    r = by.recall.to_numpy(float)
+    boots = np.random.default_rng(seed).choice(r, size=(n_boot, len(r)), replace=True).mean(axis=1)
+    lo, hi = np.percentile(boots, [2.5, 97.5])
+    return {"games (causal)": len(by), "recall, mean over games": float(r.mean()),
+            "recall, mean over games 95% CI": (round(float(lo), 3), round(float(hi), 3)),
+            "largest game's share of causal incidents": float(by.incidents.max() / by.incidents.sum())}, by
 
 
 def sensitivity(series: pd.DataFrame, incidents: pd.DataFrame, variants: dict = VARIANTS,

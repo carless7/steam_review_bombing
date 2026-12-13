@@ -184,10 +184,26 @@ class EvaluationTests(unittest.TestCase):
         lo, hi = summary["recall (causal) 95% CI"]
         self.assertTrue(0 < lo < 0.5 < hi < 1)
 
+    def test_recall_per_game(self):
+        per = pd.DataFrame({"appid": [1, 1, 1, 1, 2, 3], "group": ["causal"] * 5 + ["no data"],
+                            "detected": [True, True, True, True, False, np.nan]})
+        summary, by = detect.game_recall(per)
+        self.assertEqual(by.recall.to_dict(), {1: 1.0, 2: 0.0})        # game 3 has no causal incident
+        self.assertEqual(float(per.detected[:5].astype(bool).mean()), 0.8)   # overall: one game dominates
+        self.assertEqual(summary["recall, mean over games"], 0.5)
+        self.assertEqual(summary["largest game's share of causal incidents"], 0.8)
+        lo, hi = summary["recall, mean over games 95% CI"]
+        self.assertTrue(0 <= lo <= 0.5 <= hi <= 1)
+        self.assertEqual(detect.game_recall(per)[0], summary)            # fixed seed: same interval
+        self.assertEqual(summary["games (causal)"], 2)
+        s2, _ = detect.evaluate(self.det, self.inc)
+        self.assertEqual((s2["games (causal)"], s2["recall, mean over games"]), (1, 0.5))
+
     def test_empty_incident_list(self):
         summary, per = detect.evaluate(self.det, self.inc.iloc[0:0])
         self.assertEqual(summary["incidents"], 0)
         self.assertTrue(np.isnan(summary["recall (causal)"]))
+        self.assertTrue(np.isnan(summary["recall, mean over games"]))
 
     def test_precision_sampling_and_estimate(self):
         start = pd.Timestamp("2020-01-01")

@@ -1,13 +1,13 @@
 # Status: what is done and what is left
 
-Last update: Sun 13 Dec 2026, morning. Deadline: Thu 17 Dec. Decisions are in `docs/plan.md` (D1–D13), problems in `docs/issues.md`, the run order of the notebooks in the README. Tick a box and update the date when something changes.
+Last update: Sun 13 Dec 2026, morning. Deadline: Thu 17 Dec. Decisions are in `docs/plan.md` (D1–D14), problems in `docs/issues.md`, the run order of the notebooks in the README. Tick a box and update the date when something changes.
 
-Legend: [x] done · [~] in progress · [ ] to do. "Code" means written and tested offline (98 tests); "run" means executed on the real data with the team salt, with saved outputs.
+Legend: [x] done · [~] in progress · [ ] to do. "Code" means written and tested offline (99 tests); "run" means executed on the real data with the team salt, with saved outputs.
 
 ## 1. Done
 
 **Plan and records**
-- [x] Implementation plan with decisions D1–D13, pre-registered detector (plan §4) and protocols for every goal (plan §5–8)
+- [x] Implementation plan with decisions D1–D14, pre-registered detector (plan §4) and protocols for every goal (plan §5–8)
 - [x] Issues log (`docs/issues.md`), the source of section 8.3
 - [x] Run order of the notebooks (README §6)
 

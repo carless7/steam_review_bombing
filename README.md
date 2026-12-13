@@ -2,7 +2,7 @@
 
 This repository builds the project that our proposal described. To get up to speed, read this README, then `docs/digest.md` (the proposal on two pages, with every number) and `docs/proposal.ipynb` (the proposal we delivered on 3 Dec 2026). Sections 1–7 of the proposal are what we promised; this repository delivers it.
 
-**Then read `docs/plan.md`:** the implementation plan, schedule per track and the decisions D1–D13 taken on 12 Dec 2026 (they complete section 3 below). **What is done and what is left: `docs/status.md`** (keep it updated). Problems go to `docs/issues.md`.
+**Then read `docs/plan.md`:** the implementation plan, schedule per track and the decisions D1–D14 taken on 12–13 Dec 2026 (they complete section 3 below). **What is done and what is left: `docs/status.md`** (keep it updated). Problems go to `docs/issues.md`.
 
 - Course: Big Data Projects (Projecte Big Data, 103090-2627), MSc in Informatics Engineering, Universitat de Lleida.
 - Group of 3: Carles Sánchez, Matias Medina, Oriol Soldevila.
