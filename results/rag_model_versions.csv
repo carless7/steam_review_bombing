@@ -1,0 +1,2 @@
+model,ollama,digest,modified_at,parameter_size,quantization
+granite4:3b,0.40.22,89962fcc75239ac434cdebceb6b7e0669397f92eaef9c487774b718bc36a3e5f,2026-12-14T19:58:58.637012585+01:00,3.4B,Q4_K_M
