@@ -11,22 +11,18 @@ Written on Mon 14 Dec, evening. Delivery is on **Thu 17 Dec**. This file splits 
 | **G2** Official `02_clean` in Colab with the team salt; the three of us compare the printed salt fingerprint | Drive owner | Tue morning, after G0 | `03`, `05`, `06`, `07`, `08` on real silver |
 | **G3** Official `04_detector`, then the phase-2 deep crawl on Carles's laptop (alert days + HD2 2025-05-27), uploaded as round 3, then `02_clean` again | Carles (A) | 04 Tue afternoon; crawl Tue night; round 3 Wed morning | on/off-topic of bursts (`05`), DP topic counts (`08`) |
 
-If round 1's `weekly_valve/` is not on Drive by G2, run `02_clean` without it and run it again when it arrives (same salt: same hashes, the cached 300 sample stays valid).
+Round 1's `weekly_valve/` is on Drive since Mon 14 Dec, 19:36 (`data/raw/weekly_valve/`, 6 files), so G2 builds `silver/valve_weekly.parquet` too.
 
 ## Who does what
 
 | | A · Carles (data, detector) | B · Matias (text, LLMs) | C · Oriol (models, privacy) |
 |---|---|---|---|
-| **Now, no gate** | Upload round 1's `raw/weekly_valve/` (see below). Draft the 8.2.1 text frame | **G1.** Then `05_labels` and `06_rag` setup + smoke cells on a T4. Write the 10 unanswerable RAG questions | Slide skeleton (one slide per goal, 10–15 min). "Use of generative AI" note in `deliverable2.ipynb` |
+| **Now, no gate** | Draft the 8.2.1 text frame (round 1's weekly Valve files are already on Drive) | **G1.** Then `05_labels` and `06_rag` setup + smoke cells on a T4. Write the 10 unanswerable RAG questions | Slide skeleton (one slide per goal, 10–15 min). "Use of generative AI" note in `deliverable2.ipynb` |
 | **After G1 + G2** | `04_detector` (official); fill the precision sheet with C (`labels/precision_check.csv`); start the phase-2 deep crawl | Draw the 300 sample (`05_labels`), hand-label it; write the 30 answerable RAG questions from silver reviews **before** the index is queried; decision model on the 300 | `03_explore`, `07_vote`, `08_privacy` (official); the 50 double labels of the 300; help A with the precision sheet |
 | **Wed 16** | Round 3 upload, `02_clean` again; 8.2.1 text | `05` on/off-topic of bursts (after round 3); `06_rag` (cut order: hybrid → dense only → no RAG, if not done by Wed 14:00); 8.2.2–8.2.4 text | `08` DP topic counts (after `05`); 8.2.5–8.2.6 text; 8.4 conclusions; slides from the saved results |
 | **Thu 17** | All: every number in text and slides checked against `results/`; rehearsal; delivery | | |
 
 After each official run: `python -m radar.publish`, then commit the `results/` files your notebooks wrote (README §6).
-
-### Round 1's weekly Valve files (Carles)
-
-Upload **only** `raw/weekly_valve/` and `raw/MANIFEST_round1.csv`, as `BigData/round1_raw/raw/…`. Not round 1's `raw/daily/`: `02_clean` copies round folders over `data/`, and round 1's daily files would replace round 2's. The manifest check then passes (round 2's manifest overrides the daily entries).
 
 ### Round 3 (Carles)
 
@@ -50,7 +46,7 @@ Paste the one for your track into your coding agent, in a clone of `carless7/ste
 ```
 You help Carles (track A: data and detector) on the Steam review-bombing project, UdL Big Data, deliverable 2, due Thu 17 Dec 2026. Repo: carless7/steam_review_bombing. Start with git pull and read docs/parallel.md (your plan and the rules), docs/status.md, docs/data_upload.md and docs/plan.md.
 Your work, in order:
-1. Help me upload only raw/weekly_valve/ and raw/MANIFEST_round1.csv from data/upload/round1_raw.zip as BigData/round1_raw/ (docs/parallel.md says why not raw/daily/).
+1. Round 1's weekly Valve files are already on Drive: never upload round 1's raw/daily/ (round 2 replaced it).
 2. Once labels/incidents.csv is frozen (INCIDENTS_FROZEN = True in main) and the official 02_clean has run: guide me through 04_detector in Colab, then the precision sheet (labels/precision_check.csv, episode ids and labels only).
 3. Phase-2 deep crawl on my laptop (01_ingest "deep samples" cells; also fetches HD2 2025-05-27), then build round 3 (changed raw/deep files + raw/MANIFEST_round3.csv with file,bytes,lines,sha256) and upload it as BigData/round3_raw/; then 02_clean again.
 4. Write the 8.2.1 result text in deliverable2.ipynb from results/ only, and log every problem in docs/issues.md.
