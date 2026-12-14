@@ -95,4 +95,7 @@ def data_dir() -> Path:
         return Path(os.environ["RADAR_DATA"])
     if COLAB_DATA.exists():
         return COLAB_DATA
+    if Path("/content/drive").exists():   # Colab with Drive mounted, but no BigData folder in My Drive
+        raise FileNotFoundError(f"{COLAB_DATA} not found. If BigData was shared with you, open it in Drive "
+                                "('Shared with me') and use Organise > Add shortcut > My Drive, then run again.")
     return Path(__file__).resolve().parents[2] / "data"

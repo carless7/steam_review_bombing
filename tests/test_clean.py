@@ -203,5 +203,27 @@ class PipelineTests(unittest.TestCase):
             clean.build_bronze(self.raw, self.root, SALT, [553850], log=lambda m: None)
 
 
+@unittest.skipUnless(HAS_ARROW, "needs pandas")
+class MergeRoundsTests(unittest.TestCase):
+    def test_later_round_replaces_and_manifest_checks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            big = Path(tmp)
+            data = big / "data"
+            (data / "raw" / "daily").mkdir(parents=True)
+            (data / "raw" / "daily" / "1.jsonl").write_text("round one\n")
+            (data / "raw" / "MANIFEST_round1.csv").write_text("file,bytes\nraw/daily/1.jsonl,10\n")
+            r2 = big / "round2_raw"
+            (r2 / "raw" / "daily").mkdir(parents=True)
+            (r2 / "labels").mkdir()
+            (r2 / "raw" / "daily" / "1.jsonl").write_text("round two, longer\n")
+            (r2 / "labels" / "v.csv").write_text("x\n")
+            (r2 / "raw" / "MANIFEST_round2.csv").write_text(
+                "file,bytes\nraw/daily/1.jsonl,18\nlabels/v.csv,2\nraw/deep/9.jsonl,5\n")
+            problems = clean.merge_rounds(data)
+            self.assertEqual((data / "raw" / "daily" / "1.jsonl").read_text(), "round two, longer\n")
+            self.assertTrue((data / "labels" / "v.csv").exists())
+            self.assertEqual(problems, ["raw/deep/9.jsonl: missing"])
+
+
 if __name__ == "__main__":
     unittest.main()

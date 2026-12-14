@@ -24,6 +24,7 @@ import argparse
 import hashlib
 import os
 import re
+import shutil
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -38,6 +39,37 @@ from radar.crawl import read_raw
 
 class SchemaError(ValueError):
     """The raw data does not look like what the rest of the pipeline expects."""
+
+
+# ---------------------------------------------------------------- upload rounds
+
+def _copy_if_changed(src: str, dst: str) -> str:
+    """Copy unless dst already has the same size: re-running must not rewrite 1.7 GB on Drive."""
+    if not (os.path.exists(dst) and os.path.getsize(dst) == os.path.getsize(src)):
+        shutil.copy2(src, dst)
+    return dst
+
+
+def merge_rounds(data: Path) -> list[str]:
+    """Merge extracted upload folders (round1_raw/, round2_raw/, next to or inside the data folder) into it.
+
+    Later rounds replace earlier files (round 2's raw/daily/ replaces round 1's). Then every raw file is checked
+    against the newest manifest that lists it. Returns the problems; the round folders are left for a human to delete.
+    """
+    rounds = sorted({p for base in (data.parent, data) for p in base.glob("round*_raw") if p.is_dir()},
+                    key=lambda p: p.name)
+    for folder in rounds:
+        for sub in ("raw", "labels", "work"):
+            if (folder / sub).is_dir():
+                shutil.copytree(folder / sub, data / sub, dirs_exist_ok=True, copy_function=_copy_if_changed)
+    expected: dict[str, int] = {}
+    for manifest in sorted((data / "raw").glob("MANIFEST_round*.csv")):
+        expected.update({r["file"]: int(r["bytes"]) for r in pd.read_csv(manifest).to_dict("records")})
+    problems = [f"{f}: missing" if not (data / f).exists() else f"{f}: {(data / f).stat().st_size} bytes, manifest {b}"
+                for f, b in expected.items() if not (data / f).exists() or (data / f).stat().st_size != b]
+    print(f"merged {[p.name for p in rounds] or 'no round folder'}; {len(expected)} files in the manifests, "
+          f"{len(problems)} problems")
+    return problems
 
 
 # ---------------------------------------------------------------- pseudonymisation
