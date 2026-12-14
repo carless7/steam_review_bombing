@@ -4,7 +4,7 @@
 
 Each sheet gets its own secret link (printed at start, kept in `.label_ui_tokens.json` next to the first
 sheet), so a labeller only sees their own sheet: the 50 double labels stay independent. The sheets have
-review text: serve them only on your machine or the home network (e.g. behind the homelab Caddy), never on
+review text: serve them only on your own machine or a private network (e.g. behind a reverse proxy), never on
 the internet. Every label is saved into the same CSV as you go, so `labels.read_labels` reads it as before.
 The page shows the scheme's definitions, never a model's or the keywords' guess (no anchoring).
 """
@@ -184,7 +184,7 @@ def main(argv=None):
     ap.add_argument("sheets", nargs="+")
     ap.add_argument("--host", default="127.0.0.1", help="address to listen on (default: this machine only)")
     ap.add_argument("--port", type=int, default=8766)
-    ap.add_argument("--base-url", help="public base URL to print the links with, e.g. https://labels.homelab.lan")
+    ap.add_argument("--base-url", help="public base URL to print the links with, e.g. https://labels.example.lan")
     a = ap.parse_args(argv)
     sheets = {t: Sheet(p) for t, p in tokens_for(a.sheets).items()}
     srv = ThreadingHTTPServer((a.host, a.port), make_handler(sheets))
