@@ -69,7 +69,7 @@ Legend: [x] done · [~] in progress · [ ] to do. "Code" means written and teste
 - [ ] `08_privacy`: DP counts, information loss, k-anonymous table; topic counts with ε = 0.2 once `05_labels` has run
 
 **Deliverable and talk**
-- [ ] `deliverable2.ipynb` section 8: 8.1 implementation per pipeline step, 8.2 results per goal (read from `results/`), 8.3 issues (from `docs/issues.md`), 8.4 conclusions and future work
+- [~] `deliverable2.ipynb` section 8 drafted (14 Dec): 8.1 written from the code; 8.2 has one cell per saved result (it prints "not run yet" until the run), the text of each result is still to write; 8.3 summarises `docs/issues.md` up to 14 Dec (add later issues); 8.4 after the results
 - [ ] Update the "Use of generative AI" note at the top of `deliverable2.ipynb`
 - [ ] After the runs: `python -m radar.publish`, then commit `results/`, `release/` and `labels/` (README §6)
 - [ ] Every number in the text and the slides checked against a saved output
