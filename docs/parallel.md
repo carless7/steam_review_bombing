@@ -7,7 +7,7 @@ Written on Mon 14 Dec, evening. Delivery is on **Thu 17 Dec**. This file splits 
 | Gate | Who | When | Unblocks |
 |---|---|---|---|
 | **G0** `BigData` on Drive set to **Restricted**, the three of us added by email, a **new** salt in `BigData/salt.txt`. Each of us adds a My Drive shortcut to `BigData` | Drive owner; then each of us | Mon night | everything on Drive |
-| **G1** Incident freeze: decide the `topic_type` of `hd2_anticheat_2026` and `ow2_launch_2023`, check `hd2_roadmap_2026` by hand, commit with `INCIDENTS_FROZEN = True` | Matias (B) | **Tue 12:00** at the latest | `04_detector`, the 300 sample of `05_labels`, the detector cell of `08_privacy` |
+| **G1** Incident freeze: decide the `topic_type` of `hd2_anticheat_2026` and `ow2_launch_2023`, check `hd2_roadmap_2026` by hand, commit with `INCIDENTS_FROZEN = True` | Matias (B) | **Done** Mon 14 Dec, evening | `04_detector`, the 300 sample of `05_labels`, the detector cell of `08_privacy` |
 | **G2** Official `02_clean` in Colab with the team salt; the three of us compare the printed salt fingerprint | Drive owner | Tue morning, after G0 | `03`, `05`, `06`, `07`, `08` on real silver |
 | **G3** Official `04_detector`, then the phase-2 deep crawl on Carles's laptop (alert days + HD2 2025-05-27), uploaded as round 3, then `02_clean` again | Carles (A) | 04 Tue afternoon; crawl Tue night; round 3 Wed morning | on/off-topic of bursts (`05`), DP topic counts (`08`) |
 
