@@ -57,7 +57,7 @@ VALVE_CLUSTER_GAMES = 3
 VALVE_LONG_DAYS = 30
 # True only in the commit that freezes labels/incidents.csv (plan D12). Until then no notebook runs the
 # detector on the real series or draws the label sample from the list (plan section 4).
-INCIDENTS_FROZEN = False
+INCIDENTS_FROZEN = True
 LAST_DAY = "2026-12-11"     # last complete UTC day of our data
 
 ALL_GAMES = {**CORE_GAMES,
