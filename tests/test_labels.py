@@ -214,6 +214,26 @@ class BurstTests(unittest.TestCase):
         ag = labels.burst_agreement(bt.reset_index(), bursts)
         self.assertEqual((ag["bursts"], ag["agreement"], ag["kappa"]), (2, 1.0, 1.0))
 
+    def test_classify_bursts_is_incremental(self):
+        session = FakeSession()
+        dc = labels.DecisionClient(session=session)
+        day = pd.Timestamp("2024-05-04").date()
+        neg = pd.DataFrame({"review_id": [1, 1, 2], "burst_id": ["a", "b", "a"], "appid": 1, "sample_day": day,
+                            "review_clean": ["x", "x", "y"], "language": "english", "game": "G"})
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "pred_bursts.parquet"
+            out = labels.classify_bursts(neg, dc, path, log=lambda m: None)
+            self.assertEqual(len(session.sent), 2)                       # review 1 classified once
+            self.assertEqual(sorted(zip(out.burst_id, out.review_id)), [("a", 1), ("a", 2), ("b", 1)])
+            mtime = path.stat().st_mtime_ns
+            labels.classify_bursts(neg, dc, path, log=lambda m: None)
+            self.assertEqual((len(session.sent), path.stat().st_mtime_ns), (2, mtime))   # nothing new: no call, no write
+            more = pd.concat([neg, neg.iloc[[2]].assign(review_id=3, burst_id="c")], ignore_index=True)
+            out = labels.classify_bursts(more, dc, path, log=lambda m: None)
+            self.assertEqual(len(session.sent), 3)                       # round 3: only review 3 goes to the model
+            self.assertEqual(set(out.columns) >= {"dm_topic", "appid", "sample_day"}, True)
+            self.assertEqual(sorted(out.burst_id), ["a", "a", "b", "c"])
+
     def test_burst_windows_and_assignment(self):
         inc = pd.DataFrame([{"incident_id": "psn", "appid": 1, "start_day": pd.Timestamp("2024-05-03"),
                              "end_day": pd.Timestamp("2024-05-06"), "topic_type": "off_topic"}])

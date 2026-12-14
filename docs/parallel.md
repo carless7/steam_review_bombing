@@ -62,7 +62,7 @@ Your work, in order:
 2. 05_labels and 06_rag setup + smoke cells on a Colab T4. Write the 10 unanswerable questions of labels/rag_questions.csv.
 3. After the official 02_clean: draw the 300 sample in 05_labels, help me hand-label it (Oriol labels 50 of them twice), export labels/topics_hand.csv (ids and labels only); write the 30 answerable RAG questions from silver reviews before the index is ever queried; run the decision model and the topic evaluation.
 4. Wed, after round 3: on/off-topic of bursts in 05; 06_rag (if not done by Wed 14:00: hybrid -> dense only, then drop RAG and report it). Write 8.2.2–8.2.4 in deliverable2.ipynb from results/ only.
-Rules: review text never goes into git, this chat or any cloud model (only Ollama inside Colab); never print the salt; edit only track B's notebooks and cells; targets never change after seeing results; branch -> gh pr create --fill -> gh pr merge --merge --delete-branch; log problems in docs/issues.md and tick docs/status.md.
+Rules: review text never goes into git, this chat or any cloud model (only local Ollama: inside Colab or on the smuks desktop); never print the salt; edit only track B's notebooks and cells; targets never change after seeing results; branch -> gh pr create --fill -> gh pr merge --merge --delete-branch; log problems in docs/issues.md and tick docs/status.md.
 ```
 
 **Oriol (track C)**

@@ -450,6 +450,33 @@ def assign_bursts(reviews: pd.DataFrame, bursts: pd.DataFrame, day_col: str = "s
     return pd.concat(parts, ignore_index=True) if parts else neg.iloc[0:0].assign(burst_id=None)
 
 
+BURST_KEYS = ["review_id", "burst_id", "appid", "sample_day"]
+
+
+def classify_bursts(neg: pd.DataFrame, decision: DecisionClient, path, log=print) -> pd.DataFrame:
+    """Decision labels of the burst negatives (assign_bursts output), cached in `path` (Drive).
+    Each review is classified once even if it is in two bursts. A later run (round 3) classifies only
+    the reviews not yet in the cache and rebuilds the rows for the current bursts, so new reviews are
+    never skipped. appid and sample_day are kept for 08_privacy. The file is rewritten only if it changes."""
+    path = Path(path)
+    old = pd.read_parquet(path) if path.exists() else None
+    done = (pd.DataFrame({"review_id": pd.Series(dtype="int64")}) if old is None else
+            old.drop(columns=BURST_KEYS[1:], errors="ignore").drop_duplicates("review_id"))
+    todo = neg.drop_duplicates("review_id")
+    todo = todo[~todo.review_id.isin(done.review_id)]
+    if len(todo):
+        new = classify_frame(todo, decision, None, log=log)
+        errors = {c: f"{new[c].notna().mean():.2%}" for c in new if c.endswith("_error")}
+        log(f"{len(todo):,} new reviews classified; model errors after one retry: {errors or 'none'}")
+        done = pd.concat([done, new], ignore_index=True)
+    out = done.merge(neg[BURST_KEYS], on="review_id")
+    key = lambda d: d[BURST_KEYS].astype(str).sort_values(BURST_KEYS).reset_index(drop=True)
+    if old is None or len(todo) or not key(old).equals(key(out)):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        out.to_parquet(path, index=False)
+    return out
+
+
 def burst_topic_type(pred: pd.DataFrame, p_col: str = "dm_p_about_game", min_reviews: int = 1) -> pd.DataFrame:
     """Per burst: share of negatives with about_game = no (p < 0.5); off_topic if that share >= 0.5."""
     p = pred.dropna(subset=[p_col])
