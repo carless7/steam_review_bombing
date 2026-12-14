@@ -33,7 +33,7 @@ Steam's store-wide events (seasonal sales, Steam Awards nominations): `event, st
 
 ## `topics_hand.csv` (track B, plan section 5)
 
-`review_id, appid, labeler, about_game, topic, translated`, exported by `05_labels` from the filled sheets (the sheets have text and stay in Drive).
+`review_id, appid, labeler, about_game, topic, translated`, exported by `05_labels` from the filled sheets (the sheets have text and stay in Drive). To fill a sheet quickly: `python -m radar.label_ui sheet_matias.csv` opens it in the browser, keyboard only (`y`/`n`, `1`–`8`, `t`), saving into the same CSV; each sheet gets its own secret link, and it must stay on your machine or the home network, never the internet.
 
 ## `rag_questions.csv` (track B, plan section 6)
 
