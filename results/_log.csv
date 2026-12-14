@@ -12,3 +12,6 @@ labels_topic_metrics_first_pass,labels_topic_metrics_first_pass.csv,2026-12-14T2
 labels_model_versions_secondary,labels_model_versions_secondary.csv,2026-12-14T21:14:18+00:00,9479903
 labels_topic_metrics_secondary,labels_topic_metrics_secondary.csv,2026-12-14T21:15:20+00:00,9479903
 labels_thresholds,labels_thresholds.json,2026-12-14T21:15:20+00:00,9479903
+rag_model_versions,rag_model_versions.csv,2026-12-14T21:49:54+00:00,cc68e6b
+rag_hit_at_k,rag_hit_at_k.csv,2026-12-14T21:50:19+00:00,cc68e6b
+rag_refusal,rag_refusal.json,2026-12-14T21:51:21+00:00,cc68e6b
