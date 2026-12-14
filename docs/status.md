@@ -1,6 +1,6 @@
 # Status: what is done and what is left
 
-Last update: Mon 14 Dec 2026, evening. Deadline: Thu 17 Dec. Decisions are in `docs/plan.md` (D1–D15), problems in `docs/issues.md`, the run order of the notebooks in the README. Tick a box and update the date when something changes.
+Last update: Mon 14 Dec 2026, evening. Deadline: Thu 17 Dec. Decisions are in `docs/plan.md` (D1–D15), problems in `docs/issues.md`, the run order of the notebooks in the README. Tick a box and update the date when something changes. **Who does what until Thu, and the prompts for our agents: `docs/parallel.md`.**
 
 Legend: [x] done · [~] in progress · [ ] to do. "Code" means written and tested offline (110 tests); "run" means executed on the real data with the team salt, with saved outputs.
 
