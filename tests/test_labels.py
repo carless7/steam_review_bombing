@@ -45,7 +45,7 @@ class FakeSession:
     def get(self, url, timeout=None):
         if url.endswith("/api/version"):
             return FakeResponse({"version": "0.40.0"})
-        return FakeResponse({"models": [{"name": "tev1:0.8b", "digest": "abc123", "modified_at": "2026-12-01"}]})
+        return FakeResponse({"models": [{"name": "tev1:4b-q8_0", "digest": "abc123", "modified_at": "2026-12-01"}]})
 
 
 class FakeChat:
@@ -174,7 +174,7 @@ class ClientTests(unittest.TestCase):
         out = labels.DecisionClient(session=sess).classify(labels.state_text("Need PSN now?", "Helldivers 2", "english"))
         url, payload = sess.sent[0]
         self.assertTrue(url.endswith("/v1/systemone"))
-        self.assertEqual(payload["model"], "tev1:0.8b")
+        self.assertEqual(payload["model"], labels.DECISION_MODEL)
         self.assertEqual(set(payload["questions"]), {"about_game", "topic"})
         self.assertEqual(payload["questions"]["topic"]["criteria"], labels.TOPICS)
         self.assertEqual(out["topic"], "account_drm")
@@ -212,7 +212,7 @@ class ClientTests(unittest.TestCase):
             self.assertEqual(len(labels.read_labels([s])), 3)            # the extra column does not break reading
 
     def test_model_versions(self):
-        v = labels.model_versions(("tev1:0.8b",), session=FakeSession())
+        v = labels.model_versions(("tev1:4b-q8_0",), session=FakeSession())
         self.assertEqual((v.digest[0], v.ollama[0], v.quantization[0]), ("abc123", "0.40.0", "Q4_K_M"))
 
 
