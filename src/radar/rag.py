@@ -326,3 +326,43 @@ def question_candidates(corpus: pd.DataFrame, n: int = 60, seed: int = 42, min_c
     rng = np.random.default_rng(seed)
     pick = c.iloc[np.sort(rng.choice(len(c), size=min(n, len(c)), replace=False))]
     return pick[["review_id", "appid", "language", "text"]].reset_index(drop=True)
+
+
+DRAFT_SYSTEM = ("Write ONE short English question that a player could ask about this game and that this Steam "
+                "review answers. Use your own words, do not copy phrases from the review. Answer only with the question.")
+
+
+def draft_questions(candidates: pd.DataFrame, chat, log=print) -> pd.DataFrame:
+    """A local model drafts one paraphrased question per candidate review, so the person only accepts or
+    edits (plan section 6; the drafts are model-written, logged in docs/issues.md). Adds `draft_question`,
+    `keep` (fill yes for the 30 you accept) and `question` (fill only to replace the draft)."""
+    out = candidates.copy()
+    drafts = []
+    for t in out.text:
+        try:
+            drafts.append(chat.chat([{"role": "system", "content": DRAFT_SYSTEM}, {"role": "user", "content": t}],
+                                    temperature=0, max_tokens=80).strip().splitlines()[0])
+        except Exception as e:
+            log(f"draft failed ({e!r:.80})")
+            drafts.append("")
+    out["draft_question"], out["keep"], out["question"] = drafts, "", ""
+    return out
+
+
+def questions_from_sheet(sheet, questions_path, n: int = 30) -> pd.DataFrame:
+    """The accepted rows of the candidate sheet (keep = yes) become the answerable questions q01..qNN of
+    labels/rag_questions.csv; an edited `question` wins over the draft. Unanswerable rows are kept."""
+    s = pd.read_csv(sheet, dtype=str, keep_default_na=False)
+    acc = s[s.keep.str.strip().str.lower().isin({"yes", "y", "si", "sí", "1", "true", "x"})]
+    if len(acc) != n:
+        raise ValueError(f"{len(acc)} questions accepted, need exactly {n}")
+    text = acc.question.where(acc.question.str.strip() != "", acc.draft_question).str.strip()
+    if (text == "").any():
+        raise ValueError("an accepted row has no question")
+    new = pd.DataFrame({"qid": [f"q{i:02d}" for i in range(1, n + 1)], "question": text.to_numpy(),
+                        "source_review_id": acc.review_id.astype("int64").to_numpy(), "answerable": "true"})
+    old = pd.read_csv(questions_path, dtype=str, keep_default_na=False)
+    out = pd.concat([new, old[old.answerable.str.lower() != "true"]], ignore_index=True)[QUESTION_COLUMNS]
+    out.to_csv(questions_path, index=False)
+    load_questions(questions_path)          # same checks as the notebook
+    return out

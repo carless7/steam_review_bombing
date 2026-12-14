@@ -156,5 +156,28 @@ class AnswerTests(unittest.TestCase):
         self.assertTrue(ans.source_retrieved.all())
 
 
+
+@unittest.skipUnless(HAS_DEPS, "needs pandas, pyarrow and rank_bm25")
+class QuestionSheetTests(unittest.TestCase):
+    def test_drafts_then_accepted_rows_become_the_answerable_questions(self):
+        cand = pd.DataFrame({"review_id": [11, 12, 13], "appid": 553850, "language": "english",
+                             "text": ["a", "b", "c"]})
+        sheet = rag.draft_questions(cand, FakeChat("Does the game need a PSN account?\nextra line"))
+        self.assertEqual(sheet.draft_question.tolist(), ["Does the game need a PSN account?"] * 3)
+        sheet["keep"] = ["yes", "", "x"]
+        sheet.loc[2, "question"] = "Are the servers stable?"
+        with tempfile.TemporaryDirectory() as tmp:
+            path, qpath = f"{tmp}/cand.csv", f"{tmp}/rag_questions.csv"
+            sheet.to_csv(path, index=False)
+            pd.DataFrame({"qid": ["u01"], "question": ["What is the share price?"], "source_review_id": [""],
+                          "answerable": ["false"]}).to_csv(qpath, index=False)
+            with self.assertRaises(ValueError):
+                rag.questions_from_sheet(path, qpath, n=3)          # only 2 accepted
+            out = rag.questions_from_sheet(path, qpath, n=2)
+            self.assertEqual(out.qid.tolist(), ["q01", "q02", "u01"])
+            self.assertEqual(out.question.tolist()[:2], ["Does the game need a PSN account?", "Are the servers stable?"])
+            q = rag.load_questions(qpath)
+            self.assertEqual(q[q.answerable].source_review_id.tolist(), [11, 13])
+
 if __name__ == "__main__":
     unittest.main()
