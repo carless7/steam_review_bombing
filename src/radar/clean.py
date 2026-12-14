@@ -241,8 +241,14 @@ def build_bronze(raw: Path, out: Path, salt: str, appids=None, log=print) -> lis
 
     Each file is read once, so counts and reviews agree even while the crawler is still appending."""
     problems: list[str] = []
-    if not appids:   # every configured game plus every game with a daily raw file (screened Valve games)
+    full = not appids
+    if full:   # every configured game plus every game with a daily raw file (screened Valve games)
         appids = sorted(set(ALL_GAMES) | {int(p.stem) for p in (raw / "daily").glob("*.jsonl") if p.stem.isdigit()})
+    # bronze reviews come only from raw: drop the old ones first, so no partition of an older run (another
+    # salt, months no longer in raw) survives a rebuild
+    for sub in ("sample_reviews", "deep_reviews"):
+        for d in [out / "bronze" / sub] if full else [out / "bronze" / sub / f"appid={a}" for a in appids]:
+            shutil.rmtree(d, ignore_errors=True)
     counts = []
     for appid in appids:
         daily = raw / "daily" / f"{appid}.jsonl"
@@ -281,6 +287,12 @@ def build_silver(out: Path, log=print) -> list[str]:
     names = game_names(out)
     counts = pd.read_parquet(out / "bronze" / "day_counts.parquet")
     (out / "silver").mkdir(parents=True, exist_ok=True)
+    # drop what this function wrote last time (and only that: 04_detector's outputs live here too), so a
+    # rebuild without, say, round 1's weekly Valve files does not leave the old table behind
+    for name in ("valve_weekly.parquet", "valve_daily.parquet"):
+        (out / "silver" / name).unlink(missing_ok=True)
+    for name in ("reviews", "deep_reviews"):
+        shutil.rmtree(out / "silver" / name, ignore_errors=True)
 
     # daily series: off-topic reviews included (filter off), one row per game and UTC day
     d = counts[(counts.source == "daily") & (counts.offtopic_filter == 0)].copy()

@@ -194,6 +194,22 @@ class PipelineTests(unittest.TestCase):
         r = clean.read_silver_reviews(self.root)
         self.assertEqual((len(r), int(r.playtime_at_review.isna().sum())), (5, 1))
 
+    def test_rebuild_leaves_no_stale_output(self):
+        """A rebuild over an older bronze/silver (other salt, round-1 Valve weekly) keeps nothing of it."""
+        self.assertEqual(self.run_all(), [])
+        stale = self.root / "bronze" / "sample_reviews" / "appid=553850" / "month=1999-01"
+        stale.mkdir(parents=True)
+        (stale / "part-553850-0.parquet").write_bytes(
+            (self.root / "silver" / "daily_series.parquet").read_bytes())
+        (self.root / "silver" / "reviews" / "appid=1").mkdir(parents=True)
+        (self.root / "silver" / "episodes_primary.parquet").write_text("04's output")
+        (self.raw / "weekly_valve" / "553850.jsonl").unlink()
+        self.assertEqual(self.run_all(), [])
+        self.assertFalse(stale.exists())
+        self.assertFalse((self.root / "silver" / "valve_weekly.parquet").exists())
+        self.assertFalse((self.root / "silver" / "reviews" / "appid=1").exists())
+        self.assertTrue((self.root / "silver" / "episodes_primary.parquet").exists())   # not 02's to delete
+
     def test_wrong_type_is_a_schema_error(self):
         bad = self.days[0] | {}
         bad["body"] = json.loads(json.dumps(bad["body"]))
