@@ -163,6 +163,13 @@ class SampleAndSheetTests(unittest.TestCase):
         self.assertEqual(ag["reviews"], 4)
         self.assertAlmostEqual(ag["about_game kappa"], 0.5)
         self.assertAlmostEqual(ag["topic agreement"], 0.75)
+        tmp = Path(tempfile.mkdtemp())                                  # agreement on the first pass (.orig)
+        lab[lab.labeler == "a"].assign(translated="no").to_csv(tmp / "sheet_a.orig.csv", index=False)
+        lab[lab.labeler == "a"].assign(translated="no", topic="bugs", about_game=False).to_csv(tmp / "sheet_a.csv", index=False)
+        lab[lab.labeler == "b"].assign(translated="no").to_csv(tmp / "sheet_b.csv", index=False)
+        final, ag2 = labels.hand_labels([tmp / "sheet_a.csv", tmp / "sheet_b.csv"])
+        self.assertEqual(ag2, ag)
+        self.assertEqual(final[final.labeler == "a"].topic.unique().tolist(), ["bugs"])
         gold = labels.gold_labels(lab, primary="b")
         self.assertEqual(gold.set_index("review_id").labeler.tolist(), ["b", "b", "b", "b", "a"])
 

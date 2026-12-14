@@ -222,6 +222,17 @@ def export_committed(labels: pd.DataFrame, path) -> pd.DataFrame:
     return out
 
 
+def hand_labels(sheets) -> tuple[pd.DataFrame, dict]:
+    """Final labels of the sheets, and labeler agreement on the first pass.
+
+    A sheet corrected after labelling keeps its first pass as `<name>.orig.csv`; agreement is
+    computed on that file, so a later correction never raises the kappa."""
+    sheets = [Path(s) for s in sheets]
+    first = [s.with_name(s.stem + ".orig.csv") if s.with_name(s.stem + ".orig.csv").exists() else s
+             for s in sheets]
+    return read_labels(sheets), labeler_agreement(read_labels(first))
+
+
 def gold_labels(labels: pd.DataFrame, primary: str) -> pd.DataFrame:
     """One label per review: the primary labeler's, else the other's (for the F1 against models)."""
     l = labels.assign(_p=(labels.labeler != primary).astype(int)).sort_values(["review_id", "_p"])
