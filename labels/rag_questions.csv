@@ -1,4 +1,34 @@
 qid,question,source_review_id,answerable
+q01,Is Cyberpunk 2077 basically another Watch Dogs that people only forgive because CDPR made it?,82216447,true
+q02,Why did some players quit Cyberpunk after the ending?,82316263,true
+q03,Why does Cyberpunk 2077 send me back to the start of the final mission after the credits?,82333423,true
+q04,"Can you change V's hair after creation, and are the named Afterlife drinks special?",82419290,true
+q05,Is the NPC and police AI in Cyberpunk 2077 really that primitive?,82438645,true
+q06,How does Cyberpunk 2077 run on an i7-6700K with a GTX 1070?,82450480,true
+q07,What is the current state of performance issues in the game on semi-high end hardware like RTX 2080 and i7 8700k?,82456995,true
+q08,Did Overwatch 2 ever get its promised PvE mode?,143914565,true
+q09,Why won't No Man's Sky run on my older AMD Athlon II CPU?,24880088,true
+q10,Why does the game experience frequent FPS drops and graphical slowdown after extended play sessions?,24902721,true
+q11,Can I play No Man's Sky on Intel integrated graphics?,24922148,true
+q12,In how many countries is Helldivers 2 still delisted?,164872294,true
+q13,Did a Helldivers 2 update freeze input so you can't move?,224395371,true
+q14,Why does the game crash or fail to start after switching to Easy Anti Cheat?,238335157,true
+q15,Why does Helldivers 2 show pink/magenta graphics after the Easy Anti-Cheat update?,238393876,true
+q16,Does Arrowhead's crackdown on mods contradict Pilestedt's quote about players driving the game?,238396969,true
+q17,Why does Cities: Skylines II show low-res textures at moderate zoom?,148931749,true
+q18,Can you push enemies off cliffs in Baldur's Gate 3?,77933745,true
+q19,Is there a Cyberpunk glitch that lets you run faster than a car on slopes?,87629250,true
+q20,Can Cyberpunk 2077 run on a GTX 750 Ti?,99351327,true
+q21,How does the game's polish compare to launch?,140566052,true
+q22,How many starting lifepaths and endings does Cyberpunk 2077 have?,177283370,true
+q23,Why does Overwatch 2 match a level-8 player against level 500+ players?,166963325,true
+q24,What is the issue with the resolution settings in Overwatch 2 that prevents the player from setting their screen to 1920x1080?,204494349,true
+q25,How much do the new Ultra skins in Overwatch 2 cost?,235354686,true
+q26,What improvements were made in the Atlas Rises update to the game?,25294747,true
+q27,Can you make millions fast in No Man's Sky by crashing a local market?,29598170,true
+q28,"Should I wait for a patch before playing No Man's Sky, except to finish the expedition?",99007621,true
+q29,Does No Man's Sky have a real endgame beyond exploration?,201746529,true
+q30,Does Cities: Skylines II have an undo button?,159880575,true
 u01,What was Larian Studios' total revenue in 2024?,,false
 u02,What do reviewers say about the battle royale mode of Baldur's Gate 3?,,false
 u03,What do players think of the ranked matchmaking in Counter-Strike 2?,,false
