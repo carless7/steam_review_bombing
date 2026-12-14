@@ -63,7 +63,7 @@ If a goal is not met, report it honestly in 8.2 and explain in 8.3. Never adjust
 - **Vote model:** target `voted_up`, features known at review time only, time-based split, majority baseline, logistic regression, gradient boosting, leakage experiment.
 - **Privacy release:** author fields in bands, k ≥ 5, drop rare languages from public tables, Laplace noise on daily counts, measure information loss.
 
-**Architecture** (§6.1): raw (JSON pages as received, never modified) → bronze (Parquet by appid and month, SteamID hashed, schema check) → silver (typed, dedup, daily series, topic labels, embeddings) → products. pandas for one game, DuckDB across games. LLMs run locally (Ollama), so no review text goes to a third party.
+**Architecture** (§6.1): raw (JSON pages as received, never modified) → bronze (Parquet by appid and month, SteamID hashed, schema check) → silver (typed, dedup, daily series, topic labels, embeddings) → products. pandas for one game, DuckDB across games. LLMs run locally (Ollama), so the models send no review text to a third party.
 
 **Cut to fit the time** (§6.6): Kaggle dump only as a backup; Valve's filter on/off compared only around known incidents; players online only for our own collection window; the LLM reads negatives of flagged days plus a random sample, not every review; no incident agent.
 
