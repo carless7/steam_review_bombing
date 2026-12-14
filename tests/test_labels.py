@@ -196,6 +196,21 @@ class ClientTests(unittest.TestCase):
         self.assertEqual(out.dm_topic.tolist(), ["account_drm", "account_drm"])
         self.assertTrue(out.llm_error.notna().all())
 
+    def test_translate_sheet_only_unread_languages_and_resumable(self):
+        sample = pd.DataFrame({"review_id": [1, 2, 3], "appid": 1, "language": ["english", "schinese", "russian"],
+                               "review_clean": ["bad", "很差", "плохо"], "stratum": "random", "double": False})
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "sheet.csv"
+            labels.write_sheet(sample, path, "matias")
+            chat = FakeChat("bad")
+            s = labels.translate_sheet(path, chat, log=lambda m: None)
+            self.assertEqual((chat.calls, s.translation_en.tolist()), (2, ["", "bad", "bad"]))
+            self.assertEqual(list(s.columns[:5]), ["review_id", "appid", "language", "review_clean", "translation_en"])
+            labels.translate_sheet(path, chat, log=lambda m: None)
+            self.assertEqual(chat.calls, 2)                              # nothing left to translate
+            s = pd.read_csv(path, dtype=str); s["about_game"], s["topic"] = "no", "other"
+            self.assertEqual(len(labels.read_labels([s])), 3)            # the extra column does not break reading
+
     def test_model_versions(self):
         v = labels.model_versions(("tev1:0.8b",), session=FakeSession())
         self.assertEqual((v.digest[0], v.ollama[0], v.quantization[0]), ("abc123", "0.40.0", "Q4_K_M"))

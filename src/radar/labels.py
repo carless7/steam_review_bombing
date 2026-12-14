@@ -158,6 +158,33 @@ def write_sheet(sample: pd.DataFrame, path, labeler: str, only_double: bool = Fa
     return sheet
 
 
+READ_LANGUAGES = {"english", "spanish", "latam", "catalan"}   # what we read; other rows get a reading translation
+TRANSLATE_SYSTEM = ("Translate this Steam review into English for a reader. Keep the meaning and tone, add nothing, "
+                    "answer only with the translation.")
+
+
+def translate_sheet(path, chat, read=READ_LANGUAGES, log=print) -> pd.DataFrame:
+    """Adds `translation_en` (local chat model, for reading only) to rows in languages we cannot read.
+    The label stays ours; set `translated` = yes when you used it (plan section 5). Rows already
+    translated are skipped, so it can be re-run; the file is written only if something was added."""
+    path = Path(path)
+    s = pd.read_csv(path, dtype=str, keep_default_na=False)
+    if "translation_en" not in s:
+        s.insert(s.columns.get_loc("review_clean") + 1, "translation_en", "")
+    todo = s.index[~s.language.isin(read) & (s.translation_en.str.strip() == "")]
+    for i in todo:
+        try:
+            s.at[i, "translation_en"] = chat.chat([{"role": "system", "content": TRANSLATE_SYSTEM},
+                                                   {"role": "user", "content": s.at[i, "review_clean"]}],
+                                                  temperature=0, max_tokens=800).strip()
+        except Exception as e:
+            log(f"review {s.at[i, 'review_id']}: translation failed ({e!r:.80})")
+    if len(todo):
+        s.to_csv(path, index=False)
+        log(f"{path.name}: {len(todo)} rows translated")
+    return s
+
+
 def _bool(x):
     s = str(x).strip().lower()
     if s in _YES:
