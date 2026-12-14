@@ -26,7 +26,7 @@ Legend: [x] done · [~] in progress · [ ] to do. "Code" means written and teste
 **Notebooks (`notebooks/`, no outputs yet)**
 - [x] 01 ingest · 02 clean · 03 explore · 04 detector · 05 labels · 06 RAG · 07 vote · 08 privacy
 - [x] 02, 03, 04, 07 and 08 executed end to end on a temporary copy of the data with a dummy salt (code check only, not results)
-- [ ] 05 and 06 not yet run on the data (Ollama and a T4 GPU in Colab). Their smoke-test cells pass on CPU (14 Dec): 06's embedding model; 05 on stock Ollama 0.40.22 with `/v1/systemone` (`tev1:0.8b` digest `abc31fdb0bf5…`, Q8_0; `granite4:3b` digest `89962fcc7523…`, Q4_K_M; 3 made-up reviews in 18 s, no errors). If Colab pulls other digests, `labels_model_versions` records them: note it in the issues log
+- [ ] 05 and 06 not yet run on the data (Ollama and a T4 GPU in Colab). Their smoke-test cells pass on CPU (14 Dec): 06's embedding model; 05 on stock Ollama 0.40.22 with `/v1/systemone` (`tev1:0.8b` digest `abc31fdb0bf5…`, Q8_0; `granite4:3b` digest `89962fcc7523…`, Q4_K_M; 3 made-up reviews in 18 s, no errors). If Colab pulls other digests, `labels_model_versions` records them: note it in the issues log. 05's smoke test also passes on the smuks desktop (RTX 3080, same Ollama version and digests, no errors; 14 Dec), so 05 and 06 can run there instead of a T4
 - [x] 02, 03, 07 and 08 executed on a synthetic copy of round 1 only (no `deep/`, `daily_valve/`, `valve_screen/`, empty incident list): 0 problems, every cell runs (13 Dec, afternoon)
 - [x] Freeze gate: `INCIDENTS_FROZEN` in `radar/config.py` (see `labels/README.md`); `04_detector`, the detector cell of `08_privacy`, the 300 sample of `05_labels` (also needs the deep samples) and the RAG corpus of `06_rag` (deep samples) refuse to run before
 
@@ -56,7 +56,7 @@ Legend: [x] done · [~] in progress · [ ] to do. "Code" means written and teste
 - [x] Incident list frozen (Mon 14 Dec, evening): 59 rows (19 news, 35 Valve, 5 both; 45 off-topic, 14 on-topic), `INCIDENTS_FROZEN = True`. HD2 anti-cheat stays `on_topic`, OW2 launch is `off_topic`, `hd2_roadmap_2026` checked (issues log, 14 Dec)
 - [ ] Deep crawl of 2025-05-27 (HD2, added to `deep_days_candidates.csv`): re-run the candidates' `deep` cell with phase 2
 - [ ] Hand labels: 300 negatives with `05_labels`, 50 of them labelled twice; commit `labels/topics_hand.csv` (ids and labels only)
-- [ ] RAG test set: 30 answerable questions (each with its source review) + 10 unanswerable, written **before** the index is queried, in `labels/rag_questions.csv`
+- [~] RAG test set in `labels/rag_questions.csv`: the 10 unanswerable questions are written (14 Dec, `u01`–`u10`, before any index exists); the 30 answerable ones (each with its source review) come from the official silver, still **before** the index is queried
 - [ ] Precision check by hand of the detector episodes (verdict, cause, on/off-topic for episodes outside incidents); commit `labels/precision_check.csv`
 
 **Runs on the real data (Colab, in the README order)**
