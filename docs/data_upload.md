@@ -90,7 +90,7 @@ print(f"{len(rows)} files, problems: {bad or 'none'}")
 
 ## What is left after round 2
 
-1. **Incident freeze** (human). Review the 23 news rows and the 40 Valve rows of `labels/incidents.csv` (`detect.valve_incident_rows`), decide the merges and the ambiguous `topic_type`s, then commit with `INCIDENTS_FROZEN = True`. It blocks `04_detector` and the 300 sample.
+1. **Incident freeze** (human). The draft in `labels/incidents.csv` has 59 rows: 19 news, 35 Valve and 5 merged (`detect.valve_incident_rows` gave 40 Valve rows; 5 overlap a news row and are merged). Decide the open `topic_type`s (HD2 anti-cheat, OW2 launch) and check `hd2_roadmap_2026` by hand (notes in the file), then commit with `INCIDENTS_FROZEN = True`. It blocks `04_detector` and the 300 sample.
 2. `04_detector`: the official run on the frozen list. It writes the alert days.
 3. Deep samples phase 2, for the alert days that are not incident days: Carles crawls them (cells "deep samples" of `01_ingest`), round 3 uploads them (small), then `02_clean` once more.
 4. `05_labels` (the 300 sample, 50 labelled twice), `06_rag`, and `07_vote` and `08_privacy` again on the final silver.
