@@ -26,7 +26,7 @@ Legend: [x] done · [~] in progress · [ ] to do. "Code" means written and teste
 **Notebooks (`notebooks/`, no outputs yet)**
 - [x] 01 ingest · 02 clean · 03 explore · 04 detector · 05 labels · 06 RAG · 07 vote · 08 privacy
 - [x] 02, 03, 04, 07 and 08 executed end to end on a temporary copy of the data with a dummy salt (code check only, not results)
-- [ ] 05 and 06 never executed: they need Ollama and a T4 GPU in Colab. Each now has a smoke-test cell with made-up reviews for the setup (06's embedding test passes on CPU; 05's decision model and chat were not tested: no Ollama here)
+- [ ] 05 and 06 not yet run on the data (Ollama and a T4 GPU in Colab). Their smoke-test cells pass on CPU (14 Dec): 06's embedding model; 05 on stock Ollama 0.40.22 with `/v1/systemone` (`tev1:0.8b` digest `abc31fdb0bf5…`, Q8_0; `granite4:3b` digest `89962fcc7523…`, Q4_K_M; 3 made-up reviews in 18 s, no errors). If Colab pulls other digests, `labels_model_versions` records them: note it in the issues log
 - [x] 02, 03, 07 and 08 executed on a synthetic copy of round 1 only (no `deep/`, `daily_valve/`, `valve_screen/`, empty incident list): 0 problems, every cell runs (13 Dec, afternoon)
 - [x] Freeze gate: `INCIDENTS_FROZEN` in `radar/config.py` (see `labels/README.md`); `04_detector`, the detector cell of `08_privacy`, the 300 sample of `05_labels` (also needs the deep samples) and the RAG corpus of `06_rag` (deep samples) refuse to run before
 
