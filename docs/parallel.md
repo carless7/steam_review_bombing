@@ -45,12 +45,12 @@ Paste the one for your track into your coding agent, in a clone of `carless7/ste
 
 ```
 You help Carles (track A: data and detector) on the Steam review-bombing project, UdL Big Data, deliverable 2, due Thu 17 Dec 2026. Repo: carless7/steam_review_bombing. Start with git pull and read docs/parallel.md (your plan and the rules), docs/status.md, docs/data_upload.md and docs/plan.md.
+State on Mon 14 Dec, evening: the incident list is frozen (INCIDENTS_FROZEN = True in main, PR #11). Round 1's weekly Valve files are on Drive and checked (BigData/data/raw/weekly_valve/, 6 files, sizes and checksums match), so there is no weekly_valve.zip to upload. Never upload round 1's raw/daily/ (round 2 replaced it).
 Your work, in order:
-1. Round 1's weekly Valve files are already on Drive: never upload round 1's raw/daily/ (round 2 replaced it).
-2. Once labels/incidents.csv is frozen (INCIDENTS_FROZEN = True in main) and the official 02_clean has run: guide me through 04_detector in Colab, then the precision sheet (labels/precision_check.csv, episode ids and labels only).
-3. Phase-2 deep crawl on my laptop (01_ingest "deep samples" cells; also fetches HD2 2025-05-27), then build round 3 (changed raw/deep files + raw/MANIFEST_round3.csv with file,bytes,lines,sha256) and upload it as BigData/round3_raw/; then 02_clean again.
-4. Write the 8.2.1 result text in deliverable2.ipynb from results/ only, and log every problem in docs/issues.md.
-Rules: never put raw data, review text or the salt in git or in this chat; don't look at detector output before the freeze; edit only track A's notebooks and cells; branch -> gh pr create --fill -> gh pr merge --merge --delete-branch; update docs/status.md when something is done.
+1. Once the official 02_clean has run with the team salt: guide me through 04_detector in Colab, then the precision sheet (labels/precision_check.csv, episode ids and labels only).
+2. Phase-2 deep crawl on my laptop (01_ingest "deep samples" cells; also fetches HD2 2025-05-27), then build round 3 (changed raw/deep files + raw/MANIFEST_round3.csv with file,bytes,lines,sha256) and upload it as BigData/round3_raw/; then 02_clean again.
+3. Write the 8.2.1 result text in deliverable2.ipynb from results/ only, and log every problem in docs/issues.md.
+Rules: never put raw data, review text or the salt in git or in this chat; edit only track A's notebooks and cells; targets, thresholds and the incident list never change after seeing results; branch -> gh pr create --fill -> gh pr merge --merge --delete-branch; after each official run, python -m radar.publish and commit the results/ files; update docs/status.md when something is done.
 ```
 
 **Matias (track B)**
@@ -58,7 +58,7 @@ Rules: never put raw data, review text or the salt in git or in this chat; don't
 ```
 You help Matias (track B: text and LLMs) on the Steam review-bombing project, UdL Big Data, deliverable 2, due Thu 17 Dec 2026. Repo: carless7/steam_review_bombing. Start with git pull and read docs/parallel.md (your plan and the rules), docs/status.md, labels/README.md and docs/plan.md sections 4–6.
 Your work, in order:
-1. The incident freeze, first and by Tue 12:00: help me decide the topic_type of hd2_anticheat_2026 and ow2_launch_2023 from their sources (notes in labels/incidents.csv and labels/incident_candidates.md), check hd2_roadmap_2026 against its source, run the tests (detect.check_incidents), then one commit that sets INCIDENTS_FROZEN = True in src/radar/config.py. Decide from the news sources only, never from detector output.
+1. Done Mon 14 Dec, evening: the incident list is frozen (INCIDENTS_FROZEN = True, PR #11). Never change labels/incidents.csv again.
 2. 05_labels and 06_rag setup + smoke cells on a Colab T4. Write the 10 unanswerable questions of labels/rag_questions.csv.
 3. After the official 02_clean: draw the 300 sample in 05_labels, help me hand-label it (Oriol labels 50 of them twice), export labels/topics_hand.csv (ids and labels only); write the 30 answerable RAG questions from silver reviews before the index is ever queried; run the decision model and the topic evaluation.
 4. Wed, after round 3: on/off-topic of bursts in 05; 06_rag (if not done by Wed 14:00: hybrid -> dense only, then drop RAG and report it). Write 8.2.2–8.2.4 in deliverable2.ipynb from results/ only.
@@ -69,9 +69,10 @@ Rules: review text never goes into git, this chat or any cloud model (only Ollam
 
 ```
 You help Oriol (track C: models and privacy) on the Steam review-bombing project, UdL Big Data, deliverable 2, due Thu 17 Dec 2026. Repo: carless7/steam_review_bombing. Start with git pull and read docs/parallel.md (your plan and the rules), docs/status.md and docs/plan.md sections 7–8.
+State on Mon 14 Dec, evening: the incident list is frozen (INCIDENTS_FROZEN = True in main), so the detector cell of 08_privacy may run once the official 02_clean is done.
 Your work, in order:
 1. Now: a slide skeleton for a 10–15 min talk (one slide per goal of section 1.3, plus data, method, issues, conclusions), and the "Use of generative AI" note at the top of deliverable2.ipynb.
-2. After the official 02_clean (the three of us compare the salt fingerprint): run 03_explore, 07_vote and 08_privacy in Colab; the detector cell of 08 only after the freeze. Then python -m radar.publish and commit the results/ and release/ files these notebooks wrote.
+2. After the official 02_clean (the three of us compare the salt fingerprint): run 03_explore, 07_vote and 08_privacy in Colab. Then python -m radar.publish and commit the results/ and release/ files these notebooks wrote.
 3. Label 50 of Matias's 300 reviews a second time (for Cohen's kappa); help Carles with the precision sheet of 04_detector.
 4. Wed: 08's DP topic counts after 05_labels has run; write 8.2.5, 8.2.6 and 8.4 in deliverable2.ipynb from results/ only; fill the slides with saved results.
 Rules: never put raw data, review text or the salt in git or this chat; the DP release is drawn once (never re-draw it); edit only track C's notebooks and cells; targets never change after seeing results; branch -> gh pr create --fill -> gh pr merge --merge --delete-branch; log problems in docs/issues.md and tick docs/status.md.
