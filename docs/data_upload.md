@@ -88,6 +88,14 @@ print(f"{len(rows)} files, problems: {bad or 'none'}")
 3. Expected output: `179 files, problems: none`. Then delete `round2_raw.zip` from Drive.
 4. Run `02_clean` again, with the team salt. It rebuilds bronze and silver from raw, so the round-1 tables are replaced. It should end with `0 problems` and the counts above.
 
+### If a round is uploaded as an extracted folder
+
+On Mon 14 Dec round 2 went up already extracted, as `BigData/round2_raw/` (`raw/`, `labels/`, `work/`). Then:
+
+1. **Sharing:** `BigData` holds SteamIDs and the salt. Its general access must be **Restricted**, with the three of us added by email; never "Anyone with the link". Check it in Drive (Share → General access).
+2. **Each of us, once:** if `BigData` is in "Shared with me" rather than in your own My Drive, right-click it → Organise → Add shortcut → My Drive. The notebooks look for `/content/drive/MyDrive/BigData/data` and stop with this hint if it is missing.
+3. **Run `02_clean`.** Its cell "Merge the uploaded rounds" (`clean.merge_rounds`) copies the round folder into `data/`, checks every file against the manifests and must print 0 problems. Then delete the `round*_raw` folders in Drive, and the rest of the notebook builds bronze and silver as above.
+
 ## What is left after round 2
 
 1. **Incident freeze** (human). The draft in `labels/incidents.csv` has 59 rows: 19 news, 35 Valve and 5 merged (`detect.valve_incident_rows` gave 40 Valve rows; 5 overlap a news row and are merged). Decide the open `topic_type`s (HD2 anti-cheat, OW2 launch) and check `hd2_roadmap_2026` by hand (notes in the file), then commit with `INCIDENTS_FROZEN = True`. It blocks `04_detector` and the 300 sample.
