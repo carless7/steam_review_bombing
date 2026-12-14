@@ -4,7 +4,7 @@ Two typed questions per negative review, as in session 2 (Part 5, decision model
     about_game  (noul)   is the complaint about playing the game itself?
     topic       (choice) one of the 8 topics of TOPICS
 The option descriptions below are the labelling guide for humans AND the criteria sent to the
-decision model (tev1:0.8b on Ollama, /v1/systemone). They are frozen before the 300 hand labels are
+decision model (tev1:4b-q8_0 on Ollama, /v1/systemone). They are frozen before the 300 hand labels are
 compared; they may only be iterated on the separate dev set of 30 reviews.
 
 Baselines: the keyword regexes of the proposal (section 5.2.13) and, optionally, a chat LLM with
@@ -26,7 +26,7 @@ import pandas as pd
 import requests
 
 OLLAMA_URL = "http://localhost:11434"
-DECISION_MODEL = "tev1:0.8b"
+DECISION_MODEL = "tev1:4b-q8_0"     # chosen on the dev 30, 14 Dec (plan section 5); tev1:0.8b is a comparison row
 CHAT_MODEL = "granite4:3b"
 
 # ---------------------------------------------------------------- scheme (plan section 5)
