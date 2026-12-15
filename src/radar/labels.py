@@ -228,8 +228,11 @@ def hand_labels(sheets) -> tuple[pd.DataFrame, dict]:
     A sheet corrected after labelling keeps its first pass as `<name>.orig.csv`; agreement is
     computed on that file, so a later correction never raises the kappa."""
     sheets = [Path(s) for s in sheets]
-    first = [s.with_name(s.stem + ".orig.csv") if s.with_name(s.stem + ".orig.csv").exists() else s
-             for s in sheets]
+    first = []
+    for s in sheets:
+        orig = s.with_name(s.stem + ".orig.csv")
+        # an .orig without labels is a backup of the blank sheet, not a first pass
+        first.append(orig if orig.exists() and len(read_labels([orig])) else s)
     return read_labels(sheets), labeler_agreement(read_labels(first))
 
 

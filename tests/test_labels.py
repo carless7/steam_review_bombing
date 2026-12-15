@@ -170,6 +170,8 @@ class SampleAndSheetTests(unittest.TestCase):
         final, ag2 = labels.hand_labels([tmp / "sheet_a.csv", tmp / "sheet_b.csv"])
         self.assertEqual(ag2, ag)
         self.assertEqual(final[final.labeler == "a"].topic.unique().tolist(), ["bugs"])
+        lab[lab.labeler == "b"].assign(translated="", topic="", about_game="").to_csv(tmp / "sheet_b.orig.csv", index=False)
+        self.assertEqual(labels.hand_labels([tmp / "sheet_a.csv", tmp / "sheet_b.csv"])[1], ag)   # a blank .orig is not a first pass
         gold = labels.gold_labels(lab, primary="b")
         self.assertEqual(gold.set_index("review_id").labeler.tolist(), ["b", "b", "b", "b", "a"])
 
