@@ -1,0 +1,14 @@
+{
+ "episodes": 215,
+ "incident episodes": 41,
+ "explained (estimated)": 115.2,
+ "precision_bomb": 0.19069767441860466,
+ "precision_event": 0.7263255813953489,
+ "precision_event 95% CI": [
+  0.655,
+  0.788
+ ],
+ "alert days": 572,
+ "precision_bomb (days)": 0.4090909090909091,
+ "precision_event (days)": 0.8427469965931504
+}

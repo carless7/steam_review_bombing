@@ -1,6 +1,6 @@
 # Status: what is done and what is left
 
-Last update: Tue 15 Dec 2026, afternoon (track A: 8.2.1 text, laptop raw deleted). Deadline: Thu 17 Dec. Decisions are in `docs/plan.md` (D1–D15), problems in `docs/issues.md`, the run order of the notebooks in the README. Tick a box and update the date when something changes. **Who does what until Thu, and the prompts for our agents: `docs/parallel.md`.**
+Last update: Tue 15 Dec 2026, evening (track A: detector precision, 8.2.1 complete). Deadline: Thu 17 Dec. Decisions are in `docs/plan.md` (D1–D15), problems in `docs/issues.md`, the run order of the notebooks in the README. Tick a box and update the date when something changes. **Who does what until Thu, and the prompts for our agents: `docs/parallel.md`.**
 
 **What is left is in the GitHub issues, with priorities: start at [#44](https://github.com/carless7/steam_review_bombing/issues/44).** This file records what was done. `python -m radar.goals` shows the state of each goal.
 
@@ -59,11 +59,11 @@ Legend: [x] done · [~] in progress · [ ] to do. "Code" means written and teste
 - [x] Deep crawl of 2025-05-27 (HD2): fetched with phase 2 (15 Dec)
 - [~] Hand labels: the 300 negatives and the 30 dev reviews are labelled (Matias, 14 Dec) and `labels/topics_hand.csv` is committed. The 50 second labels (`data/labels_work/sheet_oriol.csv` on Drive) are not done and the text says so; if they arrive, run the agreement cell of `05_labels` and update 8.1.6 and 8.2.3
 - [x] RAG test set in `labels/rag_questions.csv`: 10 unanswerable (`u01`–`u10`) and 30 answerable questions (each with its source review), committed before the index was queried (14 Dec)
-- [ ] Precision check by hand of the detector episodes (verdict, cause, on/off-topic for episodes outside incidents); commit `labels/precision_check.csv`. **The sheet is ready on Drive** (`data/labels/precision_check.csv`, 130 of the 215 episodes to check: fill `verdict`, `cause`, `topic_type`; do not look at `results/onoff_bursts*.csv` before, it holds the models' answers)
+- [x] Precision check of the detector episodes (verdict, cause, on/off-topic for episodes outside incidents): the 130 rows of the D6 sample are filled in on Drive (15 Dec, #33) and committed as `labels/precision_check.csv`
 
 **Runs on the real data (Colab, in the README order)**
 - [x] `03_explore` (15 Dec, on the official silver, outside Colab)
-- [~] `04_detector`: official run done (Tue 15 Dec, on Matias's own machine, before `02_clean` for round 3): 215 episodes, causal recall 35 of 52 (67 %, target 80 %: not met), mean over games 82 %, sensitivity table saved. The text of 8.2.1 is written (15 Dec), except its precision line. Missing: the hand check of `labels/precision_check.csv`, then the precision cell, then that line
+- [x] `04_detector`: official run done (Tue 15 Dec, on Matias's own machine, before `02_clean` for round 3): 215 episodes, causal recall 35 of 52 (67 %, target 80 %: not met), mean over games 82 %, sensitivity table saved. Precision saved on 15 Dec, evening (cells 1, 3, 11 and 12 in Colab): `precision_event` 73 % of the episodes, `precision_bomb` 19 %. The text of 8.2.1 is complete
 - [~] `05_labels`: decision model on the 300, topic F1 vs keywords and thresholds done (14 Dec). On/off-topic of the bursts done for the incidents and Valve's days (15 Dec). Run again with round 3 (15 Dec): all bursts are labelled, the alert episodes included. Missing: the hand check in `labels/precision_check.csv`, then run the burst cells again (the labels are saved, so it is quick) and update 8.2.2; and κ between labelers
 - [x] `06_rag`: index, hit@5 for dense / BM25 / hybrid, refusals (14 Dec; target not met, hybrid hit@5 0.23)
 - [x] `07_vote`: AUC legal vs leaky on the time split (15 Dec: 0.80 and 0.92)
