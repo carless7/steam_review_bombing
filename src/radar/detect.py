@@ -444,6 +444,9 @@ def iforest_comparison(det: pd.DataFrame, features: pd.DataFrame, incidents: pd.
     """The Forest of the sensitivity table next to the one without the crawl-time feature (plan section 4,
     exploratory): seed 42, and the range of the recall over `seeds`. `jobs`: processes (about 3,500 fits per run)."""
     from joblib import Parallel, delayed
+    seeds = tuple(seeds)                        # used more than once: a generator would be empty the second time
+    if not seeds:
+        raise ValueError("iforest_comparison needs at least one seed")
     forests = {"all features": IFOREST_FEATURES, "without the crawl-time feature": IFOREST_CAUSAL}
     keys = [(name, seed) for name in forests for seed in (42, *seeds)]
     runs = dict(zip(keys, Parallel(n_jobs=jobs)(delayed(_iforest_run)(det, features, incidents, forests[n], s) for n, s in keys)))

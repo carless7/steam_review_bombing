@@ -4,7 +4,7 @@ Last update: Tue 15 Dec 2026, night (topic counts, second labels, slides, sectio
 
 **What is left is in the GitHub issues, with priorities: start at [#44](https://github.com/carless7/steam_review_bombing/issues/44).** This file records what was done. `python -m radar.goals` shows the state of each goal.
 
-Legend: [x] done · [~] in progress · [ ] to do. "Code" means written and tested offline (124 tests); "run" means executed on the real data with the team salt, with saved outputs.
+Legend: [x] done · [~] in progress · [ ] to do. "Code" means written and tested offline (129 tests); "run" means executed on the real data with the team salt, with saved outputs.
 
 ## 1. Done
 
@@ -64,17 +64,17 @@ Legend: [x] done · [~] in progress · [ ] to do. "Code" means written and teste
 **Runs on the real data (Colab, in the README order)**
 - [x] `03_explore` (15 Dec, on the official silver, outside Colab)
 - [x] `04_detector`: official run done (Tue 15 Dec, on Matias's own machine, before `02_clean` for round 3): 215 episodes, causal recall 35 of 52 (67 %, target 80 %: not met), mean over games 82 %, sensitivity table saved. Precision saved on 15 Dec, evening (cells 1, 3, 11 and 12, on Matias's server): `precision_event` 73 % of the episodes, `precision_bomb` 19 %. The text of 8.2.1 is complete
-- [~] `05_labels`: decision model on the 300, topic F1 vs keywords and thresholds done (14 Dec). On/off-topic of the bursts complete (15 Dec, evening, on the GPU machine with the finished `labels/precision_check.csv`; no reading changed): 141 of 191 right (74 %, κ 0.06, target 80 %: not met), 8.2.2 and 8.4 updated. The κ between labelers is reported as unverified (#39)
+- [x] `05_labels`: decision model on the 300, topic F1 vs keywords and thresholds done (14 Dec). On/off-topic of the bursts complete (15 Dec, evening, on the GPU machine with the finished `labels/precision_check.csv`; no reading changed): 141 of 191 right (74 %, κ 0.06, target 80 %: not met), 8.2.2 and 8.4 updated. The κ between labelers is reported as unverified (#39)
+- [x] Research questions 1 to 3 of the proposal (15 Dec, night): `radar.profiles`, last cell of `03_explore`, results in `results/incident_*`, text in 8.2.7. Question 4 is not answered (D11)
 - [x] `06_rag`: index, hit@5 for dense / BM25 / hybrid, refusals (14 Dec; target not met, hybrid hit@5 0.23)
 - [x] `07_vote`: AUC legal vs leaky on the time split (15 Dec: 0.80 and 0.92)
 - [x] `08_privacy`: DP counts, information loss and k-anonymous table (15 Dec); topic counts with ε = 0.2 drawn once on 15 Dec, night: `release/dp_topic_counts.csv`, 258 alert days, also on Drive. Never draw either file again
 
 **Deliverable and talk**
 - [x] `deliverable2.ipynb` section 8 written and run from a clean kernel on the committed results (15 Dec, night). Sections 1-7 keep the outputs of the proposal
-- [~] "Use of generative AI" note, of `deliverable2.ipynb` updated (15 Dec); the three of us have to confirm the note
 - [x] After the runs: `python -m radar.publish`, then commit `results/`, `release/` and `labels/` (README §6)
 - [x] Every number in the text and the slides checked against a saved output
-- [~] Slides with speaker notes: `slides/steam_review_radar.pptx` and `.pdf` (14 slides; the notes take 11 to 15 min at 150 to 115 words a minute). Missing: the rehearsal
+- [~] Slides with speaker notes: `slides/steam_review_radar.pptx` and `.pdf` (14 slides; about 13 min at 130 words a minute). Missing: the rehearsal
 - [ ] Delivery on Thu 17 Dec
 
 ## 4. Open points to keep in mind
