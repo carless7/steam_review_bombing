@@ -3,9 +3,10 @@
 Two public products, and how much information they lose:
 - DP daily counts per game and day: total reviews (ε = 0.5) and negatives (ε = 0.3), Laplace noise with
   scale sensitivity/ε, rounded, clipped at 0, negatives ≤ total (post-processing keeps the guarantee).
-  Topic counts of flagged days use ε = 0.2 (`dp_topic_counts`). Sensitivity 1: one review per account and
-  game, each review in one day, so the days compose in parallel and the three query types add up to
-  ε = 1 per account and game (an account that reviewed k of our games has kε in total).
+  Sensitivity 1: one review per account and game, each review in one day, so the days compose in parallel
+  and the two counts add up to ε = 0.8 per account and game (0.8k for one that reviewed k of our games).
+  Topic counts of flagged days use ε = 0.2 (`dp_topic_counts`) for the counting step only: the days and the
+  sample (at most 500 random negatives per burst) come from the exact data, outside the guarantee.
 - A k-anonymous review-level table (k ≥ 5) on (game, month, language, playtime band, reviews band), with
   no text, review_id, exact time or author hash: any of them links back to the public review (D10).
 
@@ -19,7 +20,7 @@ import pandas as pd
 from radar import detect
 from radar.config import ALL_GAMES
 
-EPSILON = {"daily total": 0.5, "daily negatives": 0.3, "topic counts": 0.2}   # per game and month, sum 1
+EPSILON = {"daily total": 0.5, "daily negatives": 0.3, "topic counts": 0.2}   # sum 0.8 for the daily counts; topic counts: counting step only
 SEED = None    # fresh OS entropy for every release: a seed in a public repo would let anyone replay the noise
 K = 5
 RARE_LANGUAGE_SHARE = 0.01      # languages under 1 % of the released records are published as "other"

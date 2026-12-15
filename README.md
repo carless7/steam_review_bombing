@@ -2,7 +2,7 @@
 
 This repository builds the project that our proposal described. To get up to speed, read this README, then `docs/digest.md` (the proposal on two pages, with every number) and `docs/proposal.ipynb` (the proposal we delivered on 3 Dec 2026). Sections 1–7 of the proposal are what we promised; this repository delivers it.
 
-**Then read `docs/plan.md`:** the implementation plan, schedule per track and the decisions D1–D15 taken on 12–13 Dec 2026 (they complete section 3 below). **What is done and what is left: `docs/status.md`** (keep it updated). **Who does what until delivery: `docs/parallel.md`.** Problems go to `docs/issues.md`.
+**Then read `docs/plan.md`:** the implementation plan and the decisions D1–D15 taken on 12–13 Dec 2026 (they complete section 3 below). **What is done and what is left: `docs/status.md`** (keep it updated). The split of the work by tracks ended on 15 Dec (`docs/parallel.md` is kept as a record). Problems go to `docs/issues.md`.
 
 **To do, with priorities:** [issue #44](https://github.com/carless7/steam_review_bombing/issues/44). State of the goals: `PYTHONPATH=src python -m radar.goals`. Agents start at `AGENTS.md`.
 
@@ -41,13 +41,13 @@ Steam shows a review score label per game, and it drives sales. A **review bomb*
 | No Man's Sky | 275850 | redemption arc |
 | Baldur's Gate 3 | 1086940 | positive control (no incident) |
 
-More games only if time allows. Note: the detection goal needs **≥ 10 documented incidents**; six games may not reach that, so decide early whether to add 2–4 games with documented bombs.
+The detection goal needs **≥ 10 documented incidents** and six games do not reach that, so 25 more games are followed only around their incidents, and two of them (Terraria and Stardew Valley) as store-wide controls (D3, D13). The incident list has 59 rows.
 
 **Goals and metrics** (§1.3 and §6.4 of the proposal, fixed before implementation):
 
 | Goal | Ground truth / baseline | Metric to report |
 |---|---|---|
-| Bomb detection | Incident list (≥ 10 incidents), fixed before tuning; history replayed day by day with past data only | Recall ≥ 80 % (overall and per incident), detection within 48 h, precision checked by hand on every flagged day |
+| Bomb detection | Incident list (≥ 10 incidents), fixed before tuning; history replayed day by day with past data only | Recall ≥ 80 % (overall and per incident), detection within 48 h, precision checked by hand on every flagged day (done on a sample: D6) |
 | On/off-topic of a burst | Valve's off-topic periods + our hand labels | Agreement ≥ 80 %, Cohen's κ |
 | Complaint topics | 300 hand-labelled negative reviews (50 labelled by two of us → Cohen's κ); keyword baseline from §5.2.13, split English/Spanish vs other languages | Macro-F1, clearly above keywords |
 | Review Q&A (RAG) | 30 questions with known source reviews | hit@5 ≥ 0.8; answers "I don't know" when absent |
@@ -67,9 +67,9 @@ If a goal is not met, report it honestly in 8.2 and explain in 8.3. Never adjust
 
 **Architecture** (§6.1): raw (JSON pages as received, never modified) → bronze (Parquet by appid and month, SteamID hashed, schema check) → silver (typed, dedup, daily series, topic labels, embeddings) → products. pandas for one game, DuckDB across games. LLMs run locally (Ollama), so the models send no review text to a third party.
 
-**Cut to fit the time** (§6.6): Kaggle dump only as a backup; Valve's filter on/off compared only around known incidents; players online only for our own collection window; the LLM reads negatives of flagged days plus a random sample, not every review; no incident agent.
+**Cut to fit the time** (§6.6): Kaggle dump only as a backup; Valve's filter on/off compared only around known incidents; the players-online collector was cut (D11); the LLM reads negatives of flagged days plus a random sample, not every review; no incident agent.
 
-**Team tracks** (§6.6), so three people can work in parallel:
+**Team tracks** (§6.6), as planned in the proposal; the split ended on 15 Dec and the player collector was cut:
 - A, data and detector: full crawl and player collector → detector on the incident list → control games and thresholds.
 - B, text and LLMs: incident list → 300 hand labels and LLM topics → on/off-topic, topic evaluation, RAG.
 - C, models and privacy: silver tables → vote model → privacy release.
@@ -82,7 +82,7 @@ If a goal is not met, report it honestly in 8.2 and explain in 8.3. Never adjust
 - Never download profile names or avatars.
 - Strip URLs, @mentions, e-mails and profile links from review text before embeddings or RAG answers.
 - Hand-label files committed to git hold `review_id` + labels only, no review text and no author fields.
-- ε budget: 1 per game and month, split 0.5 daily counts, 0.3 daily negatives, 0.2 topic counts (sensitivity 1: one review per account per game, disjoint days).
+- ε budget: 0.5 daily counts + 0.3 daily negatives = **0.8 per account and game** (sensitivity 1: one review per account per game, disjoint days). The topic counts use ε = 0.2 for the counting step only: their days and their sample of up to 500 negatives per burst come from the exact data, so they do not add up to a guarantee of 1 (8.2.6).
 - Exact author fields are a fingerprint: language + num_reviews + exact playtime_forever make 97.3 % of authors unique; bands make 0.2 %.
 
 ## 5. Data access: what we already learned (§5.2 of the proposal)
@@ -107,7 +107,7 @@ params = {"appid": appid, "cursor": cursor, "num_per_page": 100,
 - Volume: the six games total about **4.06 M reviews** (HD2 1.20 M, CP77 1.02 M, BG3 0.88 M, OW2 0.43 M, NMS 0.43 M, CS2 0.10 M). That is about 40,600 calls, more than 11 hours at 1 call/s, and about 3–4 GB of raw JSON. Colab disconnects, so the crawler must resume, and it may be better to run it outside Colab or across several sessions.
 - Fields per review: `recommendationid`, `language`, `review`, `timestamp_created`, `timestamp_updated`, `voted_up`, `votes_up`, `votes_funny`, `weighted_vote_score`, `comment_count`, `steam_purchase`, `received_for_free`, `written_during_early_access`, and `author.{steamid, num_reviews, playtime_forever, playtime_last_two_weeks, playtime_at_review, last_played}`.
 - **Totals:** `query_summary` (`total_reviews`, `total_positive`, `total_negative`, `review_score_desc`) with `filter_offtopic_activity` 0 vs 1. The two totals are fetched seconds apart, so new reviews make small differences (HD2 +10) that are noise. Compare **review IDs** around incidents, not totals.
-- **Players online:** `https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid=…` returns one number, with no history. Start the collector early.
+- **Players online:** `https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid=…` returns one number, with no history. Not collected (D11).
 - **Metadata:** `https://store.steampowered.com/api/appdetails?appids=…&cc=es&l=english`.
 
 **Findings that shape the implementation:**
@@ -148,8 +148,8 @@ params = {"appid": appid, "cursor": cursor, "num_per_page": 100,
 ```
 README.md                 this file
 deliverable2.ipynb        THE deliverable: the proposal (sections 1–7) + section 8 filled in, runs in Colab
-notebooks/                one notebook per stage (01_ingest, 02_clean, 03_explore, 04_detector, 05_labels, 06_rag, 07_vote, 08_privacy), each with one owner
-src/radar/                importable code used by the notebooks (crawl, clean, detect, labels, rag, vote, privacy)
+notebooks/                one notebook per stage (01_ingest, 02_clean, 03_explore, 04_detector, 05_labels, 06_rag, 07_vote, 08_privacy)
+src/radar/                importable code used by the notebooks (crawl, clean, detect, profiles, labels, rag, vote, privacy)
 labels/                   incidents.csv (with a source URL per incident), hand labels (review_id + label only)
 results/                  metric tables of every stage notebook, copied by `python -m radar.publish`
 release/                  the privacy release (DP counts, k-anonymous table), copied by `python -m radar.publish`
@@ -164,7 +164,7 @@ data/                     local scratch only (gitignored)
 
 - **Plan before coding.** Agree on each step with the team before implementing it.
 - One pipeline step at a time: code in `src/radar/`, a stage notebook that runs it in Colab, a quick check of the output, a commit.
-- **Notebooks are hard to merge:** each stage notebook has one owner. `deliverable2.ipynb` is assembled at the end from the stage results (it can read saved outputs from Drive).
+- **Notebooks are hard to merge:** one person edits a stage notebook at a time. `deliverable2.ipynb` is assembled at the end from the stage results (it can read saved outputs from Drive).
 - Every number written in text, slides or the talk must come from a saved notebook output. Never invent or estimate a result.
 - Log every problem in `docs/issues.md` with a date, what happened and what we changed. It becomes section 8.3.
 - Keep the proposal's numbers reproducible (same salt, same raw pages).

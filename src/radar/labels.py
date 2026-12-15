@@ -222,18 +222,20 @@ def export_committed(labels: pd.DataFrame, path) -> pd.DataFrame:
     return out
 
 
-def hand_labels(sheets) -> tuple[pd.DataFrame, dict]:
+def hand_labels(sheets, independent: bool) -> tuple[pd.DataFrame, dict]:
     """Final labels of the sheets, and labeler agreement on the first pass.
 
     A sheet corrected after labelling keeps its first pass as `<name>.orig.csv`; agreement is
-    computed on that file, so a later correction never raises the kappa."""
+    computed on that file, so a later correction never raises the kappa. `independent`: the second
+    labeler confirmed labelling by hand without seeing the first; False marks the kappa as unverified."""
     sheets = [Path(s) for s in sheets]
     first = []
     for s in sheets:
         orig = s.with_name(s.stem + ".orig.csv")
         # an .orig without labels is a backup of the blank sheet, not a first pass
         first.append(orig if orig.exists() and len(read_labels([orig])) else s)
-    return read_labels(sheets), labeler_agreement(read_labels(first))
+    return read_labels(sheets), {**labeler_agreement(read_labels(first)),
+                                  "second labels confirmed as independent": independent}
 
 
 def gold_labels(labels: pd.DataFrame, primary: str) -> pd.DataFrame:

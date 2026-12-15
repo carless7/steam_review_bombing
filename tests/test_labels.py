@@ -167,11 +167,11 @@ class SampleAndSheetTests(unittest.TestCase):
         lab[lab.labeler == "a"].assign(translated="no").to_csv(tmp / "sheet_a.orig.csv", index=False)
         lab[lab.labeler == "a"].assign(translated="no", topic="bugs", about_game=False).to_csv(tmp / "sheet_a.csv", index=False)
         lab[lab.labeler == "b"].assign(translated="no").to_csv(tmp / "sheet_b.csv", index=False)
-        final, ag2 = labels.hand_labels([tmp / "sheet_a.csv", tmp / "sheet_b.csv"])
-        self.assertEqual(ag2, ag)
+        final, ag2 = labels.hand_labels([tmp / "sheet_a.csv", tmp / "sheet_b.csv"], independent=False)
+        self.assertEqual(ag2, {**ag, "second labels confirmed as independent": False})
         self.assertEqual(final[final.labeler == "a"].topic.unique().tolist(), ["bugs"])
         lab[lab.labeler == "b"].assign(translated="", topic="", about_game="").to_csv(tmp / "sheet_b.orig.csv", index=False)
-        self.assertEqual(labels.hand_labels([tmp / "sheet_a.csv", tmp / "sheet_b.csv"])[1], ag)   # a blank .orig is not a first pass
+        self.assertEqual(labels.hand_labels([tmp / "sheet_a.csv", tmp / "sheet_b.csv"], independent=False)[1], ag2)   # a blank .orig is not a first pass
         gold = labels.gold_labels(lab, primary="b")
         self.assertEqual(gold.set_index("review_id").labeler.tolist(), ["b", "b", "b", "b", "a"])
 
