@@ -96,11 +96,22 @@ On Mon 14 Dec round 2 went up already extracted, as `BigData/round2_raw/` (`raw/
 2. **Each of us, once:** if `BigData` is in "Shared with me" rather than in your own My Drive, right-click it → Organise → Add shortcut → My Drive. The notebooks look for `/content/drive/MyDrive/BigData/data` and stop with this hint if it is missing.
 3. **Run `02_clean`.** Its cell "Merge the uploaded rounds" (`clean.merge_rounds`) copies the round folder into `data/`, checks every file against the manifests and must print 0 problems. Then delete the `round*_raw` folders in Drive, and the rest of the notebook builds bronze and silver as above.
 
+## Round 3: ready (Tue 15 Dec, 01:45 local), upload after the official `04_detector`
+
+The phase-2 deep crawl ran on Mon 14 Dec night, before the official `04_detector`, from a local replay of the primary detector (issues log, 15 Dec). The primary rule reads only `silver/daily_series.parquet`, which has no salted column, so the official run must give the same episodes. Round 3 goes up only after that check.
+
+`data/upload/round3_raw/` on Carles's laptop holds the 30 files of `raw/deep/` that changed (whole files, 2 of them new: Terraria and Stardew Valley), 283 MB, and `raw/MANIFEST_round3.csv` (`file,bytes,lines,sha256`). `radar.clean` on the data after phase 2, with a dummy salt: 0 problems, 326,345 deep reviews in 31 games (185,187 in 29 after round 2); the daily series, the Valve tables and the sampled reviews are unchanged.
+
+1. **Check first** (Carles, after the official `04_detector`): the official `silver/episodes_primary.parquet` has the same episodes as the preview (`data/work/episodes_preview.parquet` on the laptop: 215 episodes). If some differ, crawl them on top (the `deep` job is resumable) and rebuild round 3.
+2. Upload the folder `round3_raw` into `MyDrive/BigData/`, so it becomes `BigData/round3_raw/raw/...`.
+3. Run `02_clean`. Its merge cell copies the 30 files over `data/raw/deep/` and checks them against `MANIFEST_round3.csv`: it must print 0 problems. Then delete `BigData/round3_raw/`. The rest of `02_clean` should end with 0 problems and 326,345 deep reviews.
+4. Then delete the laptop copy of `data/raw/` and the round folders in `data/upload/` (they hold SteamIDs).
+
 ## What is left after round 2
 
 1. **Incident freeze** (human). The draft in `labels/incidents.csv` has 59 rows: 19 news, 35 Valve and 5 merged (`detect.valve_incident_rows` gave 40 Valve rows; 5 overlap a news row and are merged). Decide the open `topic_type`s (HD2 anti-cheat, OW2 launch) and check `hd2_roadmap_2026` by hand (notes in the file), then commit with `INCIDENTS_FROZEN = True`. It blocks `04_detector` and the 300 sample.
 2. `04_detector`: the official run on the frozen list. It writes the alert days.
-3. Deep samples phase 2, for the alert days that are not incident days: Carles crawls them (cells "deep samples" of `01_ingest`), round 3 uploads them (small), then `02_clean` once more.
+3. Deep samples phase 2, for the alert days that are not incident days: crawled on Mon 14 Dec night; round 3 above, then `02_clean` once more.
 4. `05_labels` (the 300 sample, 50 labelled twice), `06_rag`, and `07_vote` and `08_privacy` again on the final silver.
 
 The laptop copy of `data/raw/` stays until round 3 has been checked on Drive. The phase-2 deep samples are appended to the round-2 files in `raw/deep/`; a fresh file would overwrite them on Drive. After that check, the laptop copy is deleted, because it holds SteamIDs.
