@@ -118,6 +118,34 @@ class RetrievalTests(unittest.TestCase):
         self.assertEqual(h.loc[("hybrid", 1), "questions"], 2)          # unanswerable questions excluded
         self.assertEqual(h.loc[("bm25", 1), "hit@k"], 1.0)
 
+    def test_game_filter_reads_only_the_question(self):
+        self.assertEqual(rag.game_in_question("Is Baldur\u2019s Gate 3 good?"), 1086940)
+        self.assertIsNone(rag.game_in_question("Why does the game crash?"))
+        self.assertIsNone(rag.game_in_question("Is Cyberpunk better than Overwatch 2?"))
+        c = self.corpus.assign(appid=[275850 if r == 101 else 553850 for r in self.corpus.review_id])
+        r = rag.GameRetriever(c, self.emb.encode(c.text), self.emb)
+        for m in ("dense", "bm25", "hybrid"):
+            self.assertNotIn(101, r.review_ids(getattr(r, m)("PSN account in Helldivers 2", 5)), m)
+            self.assertEqual(r.review_ids(getattr(r, m)("PSN account requirement", 1)), [101], m)
+
+    def test_reranker_orders_the_candidates(self):
+        class Longest:
+            def score(self, question, texts):
+                return [len(t) for t in texts]
+        r = rag.GameRetriever(self.corpus, self.emb.encode(self.corpus.text), self.emb, Longest(), pool=20)
+        ids = r.reranked("PSN", 3)
+        n = self.corpus.set_index("chunk_id").text.str.len()
+        self.assertEqual([n[i] for i in ids], sorted(n, reverse=True)[:3])
+
+    def test_fresh_questions_avoid_the_test_reviews(self):
+        c = self.corpus.assign(text=self.corpus.text + "." * 80)
+        chat = FakeChat("Is it good?")
+        q = rag.fresh_questions(c, chat, exclude=[101], n=4)
+        self.assertNotIn(101, q.source_review_id.tolist())
+        self.assertIn("Game: Helldivers 2", chat.last[1]["content"])
+        self.assertEqual(set(q.split), {"dev", "holdout"})
+        self.assertNotIn("text", q)
+
     def test_load_questions(self):
         path = tempfile.mktemp(suffix=".csv")
         pd.DataFrame({"qid": ["q1", "q2"], "question": ["a?", "b?"], "source_review_id": [101, None],

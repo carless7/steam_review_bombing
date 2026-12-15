@@ -246,6 +246,95 @@ class Retriever:
         return [int(x) for x in self.corpus.loc[list(chunk_ids), "review_id"]]
 
 
+# ---------------------------------------------------------------- exploratory retrieval (plan section 6, 15 Dec)
+
+GAME_ALIASES = {     # frozen before the dev questions were drafted; matched in the question only
+    553850: ("helldivers",), 2357570: ("overwatch", "ow2"), 949230: ("cities: skylines", "cities skylines"),
+    1091500: ("cyberpunk",), 1086940: ("baldur", "bg3"), 275850: ("no man's sky", "no mans sky"),
+}
+EXPLORATORY_EMBED_MODEL = "BAAI/bge-m3"
+RERANK_MODEL = "BAAI/bge-reranker-v2-m3"
+
+
+def game_in_question(question: str) -> int | None:
+    """appid of the one game the question names, else None (no game, or more than one: search all)."""
+    q = question.lower().replace("\u2019", "'")
+    found = [a for a, names in GAME_ALIASES.items() if any(n in q for n in names)]
+    return found[0] if len(found) == 1 else None
+
+
+class Reranker:
+    """Cross-encoder that reads the question and the review together; loaded on first use."""
+
+    def __init__(self, model: str = RERANK_MODEL, device: str | None = None, batch_size: int = 32):
+        self.model_name, self.device, self.batch_size, self._model = model, device, batch_size, None
+
+    def score(self, question: str, texts) -> np.ndarray:
+        if self._model is None:
+            from sentence_transformers import CrossEncoder
+            self._model = CrossEncoder(self.model_name, device=self.device, max_length=1024)
+        return np.asarray(self._model.predict([(question, t) for t in texts], batch_size=self.batch_size,
+                                              show_progress_bar=False))
+
+
+class GameRetriever(Retriever):
+    """Exploratory (after the pre-registered result was known): the same searches restricted to the game
+    the question names, and `reranked`, a cross-encoder over the top `pool` of each search."""
+
+    def __init__(self, corpus: pd.DataFrame, emb: np.ndarray, embedder, reranker=None, pool: int = 100):
+        super().__init__(corpus, emb, embedder)
+        self.reranker, self.pool = reranker, pool
+        self._appid = corpus.appid.to_numpy()
+
+    def _top(self, scores, question: str, k: int) -> list[str]:
+        game = game_in_question(question)
+        rows = np.arange(len(scores)) if game is None else np.flatnonzero(self._appid == game)
+        return [self.dense_index.ids[i] for i in rows[np.argsort(-scores[rows], kind="stable")[:k]]]
+
+    def dense(self, question: str, k: int = 10) -> list[str]:
+        return self._top(self.dense_index.emb @ self.embedder.encode([question])[0], question, k)
+
+    def bm25(self, question: str, k: int = 10) -> list[str]:
+        return self._top(self.bm25_index.bm25.get_scores(tokenize(question)), question, k)
+
+    def candidates(self, question: str) -> list[str]:
+        """What the reranker reads: if the source review is not here, no reranker can find it."""
+        return list(dict.fromkeys(self.dense(question, self.pool) + self.bm25(question, self.pool)))
+
+    def reranked(self, question: str, k: int = 10) -> list[str]:
+        ids = self.candidates(question)
+        s = np.asarray(self.reranker.score(question, self.corpus.loc[ids, "text"].tolist()))
+        return [ids[i] for i in np.argsort(-s, kind="stable")[:k]]
+
+
+def fresh_questions(corpus: pd.DataFrame, chat, exclude, n: int = 200, seed: int = 7, log=print) -> pd.DataFrame:
+    """New questions for the exploratory experiment, drafted like the test ones but used as drafted (nobody
+    reads them) and with the game's name given to the drafter, because 23 of the 30 test questions name it.
+    Never from the reviews in `exclude` or from a text that appears twice. Even rows: dev; odd rows: holdout."""
+    c = corpus[~corpus.review_id.isin(set(exclude)) & ~corpus.text.duplicated(keep=False)]
+    cand = question_candidates(c, n=n, seed=seed)
+    text = cand.text
+    cand["text"] = "Game: " + cand.appid.map(CORE_GAMES) + "\nReview: " + text
+    q = draft_questions(cand, chat, log=log).assign(text=text)
+    q = pd.DataFrame({"qid": [f"x{i:03d}" for i in range(len(q))], "question": q.draft_question,
+                      "source_review_id": q.review_id.astype("Int64"), "answerable": True,
+                      "split": np.where(np.arange(len(q)) % 2 == 0, "dev", "holdout")})
+    return q[q.question.str.strip() != ""].reset_index(drop=True)
+
+
+ANSWERS_QUESTION = {"answers": {
+    "type": "noul", "instructions": "Does this Steam review answer the question?",
+    "criteria": {"true": "The review says something that answers the question, even in part",
+                 "false": "The review does not say anything that answers the question"}}}
+
+
+def answers_question(question: str, texts, decision) -> list[bool]:
+    """A local decision model judges each review on its own: it is not told the method, the rank or which
+    review is the source."""
+    return [float(decision.ask(f"Question: {question}\nSteam review: {t}", ANSWERS_QUESTION)["answers"]["answers"]["noul"]) >= 0.5
+            for t in texts]
+
+
 # ---------------------------------------------------------------- evaluation
 
 def load_questions(path) -> pd.DataFrame:

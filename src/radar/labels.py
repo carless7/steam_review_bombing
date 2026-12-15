@@ -492,8 +492,10 @@ def assign_bursts(reviews: pd.DataFrame, bursts: pd.DataFrame, day_col: str = "s
 BURST_KEYS = ["review_id", "burst_id", "appid", "sample_day"]
 
 
-def classify_bursts(neg: pd.DataFrame, decision: DecisionClient, path, log=print) -> pd.DataFrame:
-    """Decision labels of the burst negatives (assign_bursts output), cached in `path` (Drive).
+def classify_bursts(neg: pd.DataFrame, decision: DecisionClient | None, path, log=print,
+                    chat: ChatClient | None = None) -> pd.DataFrame:
+    """Labels of the burst negatives (assign_bursts output) by the decision model and/or the chat model,
+    cached in `path` (Drive), one file per model.
     Each review is classified once even if it is in two bursts. A later run (round 3) classifies only
     the reviews not yet in the cache and rebuilds the rows for the current bursts, so new reviews are
     never skipped. appid and sample_day are kept for 08_privacy. The file is rewritten only if it changes."""
@@ -501,12 +503,12 @@ def classify_bursts(neg: pd.DataFrame, decision: DecisionClient, path, log=print
     old = pd.read_parquet(path) if path.exists() else None
     done = (pd.DataFrame({"review_id": pd.Series(dtype="int64")}) if old is None else
             old.drop(columns=BURST_KEYS[1:], errors="ignore").drop_duplicates("review_id"))
-    if "dm_error" in done:                                # a failed call is not an answer: ask again
-        done = done[done.dm_error.isna()]
+    for c in {"dm_error", "llm_error"} & set(done):       # a failed call is not an answer: ask again
+        done = done[done[c].isna()]
     todo = neg.drop_duplicates("review_id")
     todo = todo[~todo.review_id.isin(done.review_id)]
     if len(todo):
-        new = classify_frame(todo, decision, None, log=log)
+        new = classify_frame(todo, decision, chat, log=log)
         errors = {c: f"{new[c].notna().mean():.2%}" for c in new if c.endswith("_error")}
         log(f"{len(todo):,} new reviews classified; model errors after one retry: {errors or 'none'}")
         done = pd.concat([done, new], ignore_index=True)
@@ -519,9 +521,10 @@ def classify_bursts(neg: pd.DataFrame, decision: DecisionClient, path, log=print
 
 
 def burst_topic_type(pred: pd.DataFrame, p_col: str = "dm_p_about_game", min_reviews: int = 1) -> pd.DataFrame:
-    """Per burst: share of negatives with about_game = no (p < 0.5); off_topic if that share >= 0.5."""
+    """Per burst: share of negatives with about_game = no (p < 0.5); off_topic if that share >= 0.5.
+    `p_col` may be a probability or a yes/no answer (`llm_about_game` of the chat model)."""
     p = pred.dropna(subset=[p_col])
-    g = p.assign(off=(p[p_col] < 0.5)).groupby("burst_id")
+    g = p.assign(off=(p[p_col].astype(float) < 0.5)).groupby("burst_id")
     out = pd.DataFrame({"reviews": g.size(), "share_off": g.off.mean()}).reset_index()
     out = out[out.reviews >= min_reviews]
     out["predicted"] = np.where(out.share_off >= 0.5, "off_topic", "on_topic")
@@ -538,6 +541,7 @@ def burst_agreement(predicted: pd.DataFrame, bursts: pd.DataFrame) -> dict:
     if d.empty:
         return {"bursts": 0}
     return {"bursts": len(d), "agreement": float((d.predicted == d.truth).mean()),
+            "agreement of always answering the commonest type": float(d.truth.value_counts(normalize=True).max()),
             "kappa": kappa(d.truth, d.predicted) if d.truth.nunique() > 1 or d.predicted.nunique() > 1 else np.nan,
             "by source": {s: {"bursts": len(g), "agreement": float((g.predicted == g.truth).mean())}
                           for s, g in d.groupby("source")},
