@@ -74,7 +74,7 @@ Legend: [x] done · [~] in progress · [ ] to do. "Code" means written and teste
 - [~] "Use of generative AI" note, of `deliverable2.ipynb` updated (15 Dec); the three of us have to confirm the note
 - [x] After the runs: `python -m radar.publish`, then commit `results/`, `release/` and `labels/` (README §6)
 - [x] Every number in the text and the slides checked against a saved output
-- [~] Slides with speaker notes: `slides/steam_review_radar.pptx` and `.pdf` (14 slides, about 13 min). Missing: the rehearsal
+- [~] Slides with speaker notes: `slides/steam_review_radar.pptx` and `.pdf` (14 slides; the notes take 11 to 15 min at 150 to 115 words a minute). Missing: the rehearsal
 - [ ] Delivery on Thu 17 Dec
 
 ## 4. Open points to keep in mind
