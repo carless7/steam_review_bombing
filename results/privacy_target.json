@@ -1,0 +1,6 @@
+{
+ "days with > 100 reviews": 6798,
+ "mean relative error on them": 0.008548430171294924,
+ "share of them under 10 %": 0.999558693733451,
+ "max relative error on them": 0.11428571428571428
+}

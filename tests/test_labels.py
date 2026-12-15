@@ -242,6 +242,22 @@ class BurstTests(unittest.TestCase):
         with self.assertRaises(ValueError):                              # a typo in the hand check is not a disagreement
             labels.burst_agreement(bt.reset_index(), bursts.assign(truth=["off_topic", "On-topic "]))
 
+    def test_corrected_cut_uses_only_the_hand_label_errors(self):
+        conf = pd.DataFrame({"method": "decision model", "hand label": ["yes", "no"], "model yes": [90, 60], "model no": [10, 40]})
+        cut, tpr, fpr = labels.corrected_cut(conf)
+        self.assertEqual((round(cut, 6), tpr, fpr), (0.25, 0.4, 0.1))
+        types = pd.DataFrame({"burst_id": ["a", "b"], "share_off": [0.38, 0.12], "reviews": 500})      # under 0.5: both on-topic by the plan's rule
+        bursts = pd.DataFrame({"burst_id": ["a", "b"], "truth": ["off_topic", "on_topic"], "source": "incident (news)"})
+        out = labels.corrected_agreement(types, bursts, conf)
+        self.assertEqual((out["agreement"], out["agreement, news bursts"], out["news bursts"]), (1.0, 1.0, 2))
+        self.assertEqual(out["only bursts whose 95% interval excludes one half"]["news"],
+                         {"bursts": 2, "undecided": 0, "decided": 2, "decided and right": 2})
+        low, high = labels.corrected_share_interval([0.25, 0.25], [20, 500], 0.4, 100, 0.1, 100)
+        self.assertTrue((low < 0.5).all() and (high > 0.5).all())        # a true share of one half is never decided
+        self.assertGreater(high[0] - low[0], high[1] - low[1])           # fewer reviews, wider interval
+        with self.assertRaises(ValueError):                              # a model that answers at random cannot be corrected
+            labels.corrected_cut(conf.assign(**{"model yes": [50, 50], "model no": [50, 50]}))
+
     def test_bursts_with_the_chat_model(self):
         neg = pd.DataFrame({"review_id": [1, 2], "burst_id": "a", "appid": 1, "sample_day": pd.Timestamp("2024-05-04").date(),
                             "review_clean": "x", "language": "english", "game": "G"})

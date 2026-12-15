@@ -1,0 +1,61 @@
+{
+ "cut": 0.16888545715959316,
+ "cut 95% range": [
+  0.124,
+  0.22
+ ],
+ "tpr": 0.2808988764044944,
+ "fpr": 0.05687203791469194,
+ "bursts": 61,
+ "agreement": 0.6065573770491803,
+ "agreement of always answering the commonest type": 0.7704918032786885,
+ "kappa": 0.30550284629981017,
+ "by source": {
+  "incident (both)": {
+   "bursts": 5,
+   "agreement": 1.0
+  },
+  "incident (news)": {
+   "bursts": 19,
+   "agreement": 1.0
+  },
+  "incident (valve)": {
+   "bursts": 35,
+   "agreement": 0.37142857142857144
+  },
+  "valve": {
+   "bursts": 2,
+   "agreement": 0.0
+  }
+ },
+ "truth -> predicted": {
+  "off_topic -> off_topic": 23,
+  "off_topic -> on_topic": 24,
+  "on_topic -> on_topic": 14
+ },
+ "bursts without classified negatives": 0,
+ "agreement 95% range (cut only)": [
+  0.525,
+  0.623
+ ],
+ "news bursts": 24,
+ "agreement, news bursts": 1.0,
+ "agreement, news bursts 95% range (cut only)": [
+  0.833,
+  1.0
+ ],
+ "only bursts whose 95% interval excludes one half": {
+  "news": {
+   "bursts": 24,
+   "undecided": 7,
+   "decided": 17,
+   "decided and right": 17
+  },
+  "Valve only": {
+   "bursts": 37,
+   "undecided": 6,
+   "decided": 31,
+   "decided and right": 10
+  }
+ }
+}

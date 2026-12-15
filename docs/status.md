@@ -2,7 +2,9 @@
 
 Last update: Tue 15 Dec 2026, afternoon (track A: 8.2.1 text, laptop raw deleted). Deadline: Thu 17 Dec. Decisions are in `docs/plan.md` (D1–D15), problems in `docs/issues.md`, the run order of the notebooks in the README. Tick a box and update the date when something changes. **Who does what until Thu, and the prompts for our agents: `docs/parallel.md`.**
 
-Legend: [x] done · [~] in progress · [ ] to do. "Code" means written and tested offline (121 tests); "run" means executed on the real data with the team salt, with saved outputs.
+**What is left is in the GitHub issues, with priorities: start at [#44](https://github.com/carless7/steam_review_bombing/issues/44).** This file records what was done. `python -m radar.goals` shows the state of each goal.
+
+Legend: [x] done · [~] in progress · [ ] to do. "Code" means written and tested offline (124 tests); "run" means executed on the real data with the team salt, with saved outputs.
 
 ## 1. Done
 
@@ -60,16 +62,16 @@ Legend: [x] done · [~] in progress · [ ] to do. "Code" means written and teste
 - [ ] Precision check by hand of the detector episodes (verdict, cause, on/off-topic for episodes outside incidents); commit `labels/precision_check.csv`. **The sheet is ready on Drive** (`data/labels/precision_check.csv`, 130 of the 215 episodes to check: fill `verdict`, `cause`, `topic_type`; do not look at `results/onoff_bursts*.csv` before, it holds the models' answers)
 
 **Runs on the real data (Colab, in the README order)**
-- [ ] `03_explore`
+- [x] `03_explore` (15 Dec, on the official silver, outside Colab)
 - [~] `04_detector`: official run done (Tue 15 Dec, on Matias's own machine, before `02_clean` for round 3): 215 episodes, causal recall 35 of 52 (67 %, target 80 %: not met), mean over games 82 %, sensitivity table saved. The text of 8.2.1 is written (15 Dec), except its precision line. Missing: the hand check of `labels/precision_check.csv`, then the precision cell, then that line
 - [~] `05_labels`: decision model on the 300, topic F1 vs keywords and thresholds done (14 Dec). On/off-topic of the bursts done for the incidents and Valve's days (15 Dec). Run again with round 3 (15 Dec): all bursts are labelled, the alert episodes included. Missing: the hand check in `labels/precision_check.csv`, then run the burst cells again (the labels are saved, so it is quick) and update 8.2.2; and κ between labelers
 - [x] `06_rag`: index, hit@5 for dense / BM25 / hybrid, refusals (14 Dec; target not met, hybrid hit@5 0.23)
-- [ ] `07_vote`: AUC legal vs leaky on the time split
-- [ ] `08_privacy`: DP counts, information loss, k-anonymous table; topic counts with ε = 0.2 once `05_labels` has run
+- [x] `07_vote`: AUC legal vs leaky on the time split (15 Dec: 0.80 and 0.92)
+- [~] `08_privacy`: DP counts, information loss and k-anonymous table done (15 Dec; the DP daily counts are in `release/`, do not draw them again). Missing: the topic counts with ε = 0.2, which need `labels_work/pred_bursts.parquet` from the GPU machine
 
 **Deliverable and talk**
-- [~] `deliverable2.ipynb` section 8 drafted (14 Dec): 8.1 written from the code; 8.2 has one cell per saved result (it prints "not run yet" until the run), the text of 8.2.1 (except precision), 8.2.2, 8.2.3 and 8.2.4 is written (15 Dec), 8.2.5 and 8.2.6 are still to write; the title and the sections table now say deliverable 2 (15 Dec); 8.3 summarises `docs/issues.md` up to 15 Dec (add later issues); 8.4 after the results
-- [ ] Update the "Use of generative AI" note at the top of `deliverable2.ipynb`
+- [~] `deliverable2.ipynb` section 8 drafted (14 Dec): 8.1 written from the code; 8.2 has one cell per saved result (it prints "not run yet" until the run), the text of 8.2.1 (except precision), 8.2.2, 8.2.3 and 8.2.4 is written (15 Dec), 8.2.5, 8.2.6 and 8.4 are drafted (the topic counts and the precision are missing); the title and the sections table now say deliverable 2 (15 Dec); 8.3 summarises `docs/issues.md` up to 15 Dec (add later issues); 8.4 after the results
+- [~] "Use of generative AI" note, of `deliverable2.ipynb` updated (15 Dec); the three of us have to confirm the note
 - [ ] After the runs: `python -m radar.publish`, then commit `results/`, `release/` and `labels/` (README §6)
 - [ ] Every number in the text and the slides checked against a saved output
 - [ ] Slides and a 10–15 min talk; rehearsal

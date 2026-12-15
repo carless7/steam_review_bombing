@@ -173,11 +173,16 @@ def release_table(reviews: pd.DataFrame, k: int = K, qi=QI) -> tuple[pd.DataFram
     """k-anonymous release: records in classes smaller than k are suppressed (session 0, Ex3)."""
     t = generalise(reviews)
     size = class_sizes(t, qi)
-    published = t[size >= k].reset_index(drop=True)
+    # sorted by its own columns: in the source order (time), rows could be matched one by one to the public reviews
+    published = t[size >= k].sort_values(list(t.columns), kind="stable").reset_index(drop=True)
     report = {"records": len(t), "published": len(published), "suppressed": int((size < k).sum()),
               "suppression rate": float((size < k).mean()) if len(t) else np.nan,
               "classes published": int(published.groupby(qi, observed=True, dropna=False).ngroups) if len(published) else 0,
-              "smallest published class": int(class_sizes(published, qi).min()) if len(published) else np.nan}
+              "smallest published class": int(class_sizes(published, qi).min()) if len(published) else np.nan,
+              # the purchase flags are published but are not in qi (plan section 8): what k would be with them
+              "published records in classes under k if the purchase flags count":
+                  int((class_sizes(published, qi + [c for c in ("steam_purchase", "received_for_free") if c in published]) < k).sum())
+                  if len(published) else 0}
     return published, report
 
 

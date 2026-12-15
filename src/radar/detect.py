@@ -430,6 +430,18 @@ def iforest_alerts(det: pd.DataFrame, features: pd.DataFrame, history: int = 90,
     return d
 
 
+def share_at_start(alerts: pd.DataFrame, per_incident: pd.DataFrame) -> pd.DataFrame:
+    """Causal incidents, detected or not: did the negative share stay at or below its baseline median on both
+    S and S+1? The primary rule cannot alert on such a day, whatever the volume (explains misses; tunes nothing)."""
+    rows = []
+    for inc in per_incident[per_incident.group == "causal"].itertuples():
+        start = pd.Timestamp(inc.start_day)
+        w = alerts[(alerts.appid == inc.appid) & alerts.day.between(start, start + pd.Timedelta(days=1))]
+        rows.append({"incident_id": inc.incident_id, "source_type": inc.source_type, "detected": bool(inc.detected),
+                     "share not above baseline": bool(len(w) and (w.share_neg <= w.share_med).all())})
+    return pd.DataFrame(rows)
+
+
 # ---------------------------------------------------------------- precision (hand check)
 
 def precision_sample(eps: pd.DataFrame, incidents: pd.DataFrame, max_all: int = 150, near_days: int = 30,
