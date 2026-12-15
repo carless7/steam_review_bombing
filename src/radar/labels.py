@@ -531,6 +531,66 @@ def burst_topic_type(pred: pd.DataFrame, p_col: str = "dm_p_about_game", min_rev
     return out
 
 
+def corrected_cut(confusion: pd.DataFrame, method: str = "decision model") -> tuple[float, float, float]:
+    """Cut on a burst's share of "not about the game" answers once the model's errors on the hand labels are
+    taken into account (adjusted classify and count; exploratory, plan section 5).
+
+    If a share q of the reviews is off-topic the model answers "no" to q * tpr + (1 - q) * fpr of them, so
+    q >= 0.5 is the same as share_off >= (tpr + fpr) / 2. `confusion` = labels_about_game_confusion, from the
+    300 hand labels: no burst is read. Returns (cut, tpr, fpr)."""
+    c = confusion[confusion.method == method].set_index("hand label")
+    rate = c["model no"] / (c["model yes"] + c["model no"])
+    tpr, fpr = float(rate["no"]), float(rate["yes"])
+    if tpr <= fpr:
+        raise ValueError(f"{method} does not separate the two answers (tpr {tpr:.2f}, fpr {fpr:.2f})")
+    return (tpr + fpr) / 2, tpr, fpr
+
+
+def corrected_share_interval(share, reviews, tpr: float, positives: int, fpr: float, negatives: int, z: float = 1.96):
+    """95 % interval of the true off-topic share of a burst, from the share the model marks (Rogan-Gladen estimate
+    with the Lang-Reiczigel interval, equations 8-12 of Lee et al. 2026, arXiv:2511.21140). It counts both the
+    sampling of the burst and that of the hand labels, and assumes the error rates are the same in every burst."""
+    p, n = np.asarray(share, dtype=float), np.asarray(reviews, dtype=float)
+    p, n = (n * p + z * z / 2) / (n + z * z), n + z * z
+    q1, m1 = (positives * tpr + 1) / (positives + 2), positives + 2
+    q0, m0 = (negatives * (1 - fpr) + 1) / (negatives + 2), negatives + 2
+    theta = (p + q0 - 1) / (q0 + q1 - 1)
+    v0, v1 = q0 * (1 - q0) / m0, q1 * (1 - q1) / m1
+    centre = theta + 2 * z * z * (-(1 - theta) * v0 + theta * v1)
+    half = z * np.sqrt(p * (1 - p) / n + (1 - theta) ** 2 * v0 + theta ** 2 * v1) / (q0 + q1 - 1)
+    return np.clip(centre - half, 0, 1), np.clip(centre + half, 0, 1)
+
+
+def corrected_agreement(types: pd.DataFrame, bursts: pd.DataFrame, confusion: pd.DataFrame,
+                        method: str = "decision model", draws: int = 2000, seed: int = 42) -> dict:
+    """burst_agreement with the corrected cut, and the 95 % range of the cut and of the agreement when the two
+    error rates are redrawn (binomial): they come from few hand labels."""
+    def agreement(cut):
+        p = types[["burst_id", "share_off"]].assign(predicted=np.where(types.share_off >= cut, "off_topic", "on_topic"))
+        return burst_agreement(p, bursts)
+    cut, tpr, fpr = corrected_cut(confusion, method)
+    c = confusion[confusion.method == method].set_index("hand label")
+    n = c["model yes"] + c["model no"]
+    rng = np.random.default_rng(seed)
+    cuts = (rng.binomial(n["no"], tpr, draws) / n["no"] + rng.binomial(n["yes"], fpr, draws) / n["yes"]) / 2
+    known = types[["burst_id", "share_off", "reviews"]].merge(bursts[["burst_id", "truth", "source"]], on="burst_id").dropna(subset=["truth"])
+    right = (known.share_off.to_numpy()[None, :] >= cuts[:, None]) == (known.truth == "off_topic").to_numpy()[None, :]
+    news = known.source.isin(["incident (news)", "incident (both)"]).to_numpy()
+    low, high = corrected_share_interval(known.share_off, known.reviews, tpr, int(n["no"]), fpr, int(n["yes"]))
+    reading = np.where(low > 0.5, "off_topic", np.where(high < 0.5, "on_topic", "undecided"))
+    def decided(group):
+        r, t = reading[group], known.truth.to_numpy()[group]
+        return {"bursts": int(group.sum()), "undecided": int((r == "undecided").sum()),
+                "decided": int((r != "undecided").sum()), "decided and right": int((r == t).sum())}
+    interval = lambda x: [round(float(v), 3) for v in np.percentile(x, [2.5, 97.5])]
+    return {"cut": cut, "cut 95% range": interval(cuts), "tpr": tpr, "fpr": fpr, **agreement(cut),
+            "agreement 95% range (cut only)": interval(right.mean(axis=1)),
+            "news bursts": int(news.sum()),
+            "agreement, news bursts": float((((known.share_off >= cut) == (known.truth == "off_topic"))[news]).mean()) if news.any() else np.nan,
+            "agreement, news bursts 95% range (cut only)": interval(right[:, news].mean(axis=1)) if news.any() else None,
+            "only bursts whose 95% interval excludes one half": {"news": decided(news), "Valve only": decided(~news)}}
+
+
 def burst_agreement(predicted: pd.DataFrame, bursts: pd.DataFrame) -> dict:
     """Agreement and Cohen's kappa of the predicted on/off-topic against the ground truth, overall and with
     the number of bursts per source (news and Valve incidents apart, the two halves of the target)."""

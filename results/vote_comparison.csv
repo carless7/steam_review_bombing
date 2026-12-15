@@ -1,0 +1,10 @@
+features,model,cv_auc_mean,cv_auc_std,test_auc,chosen
+legal,majority baseline,0.5,0.0,0.5,False
+legal,logistic regression,0.8189153256642262,0.06232208626838403,0.8064425497692449,False
+legal,gradient boosting,0.8202458295614334,0.050674688689975676,0.8032088216083917,True
+legal + num_reviews,majority baseline,0.5,0.0,0.5,False
+legal + num_reviews,logistic regression,0.8180170614718609,0.06338168760015005,0.8067909079423857,False
+legal + num_reviews,gradient boosting,0.8227589211986324,0.049127147011932444,0.8053563285814002,True
+legal + leaky,majority baseline,0.5,0.0,0.5,False
+legal + leaky,logistic regression,0.8928531128481298,0.02317437901295216,0.9035628391650368,False
+legal + leaky,gradient boosting,0.9137078543781012,0.020065223159822933,0.9157997446144039,True

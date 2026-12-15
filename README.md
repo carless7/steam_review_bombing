@@ -4,6 +4,8 @@ This repository builds the project that our proposal described. To get up to spe
 
 **Then read `docs/plan.md`:** the implementation plan, schedule per track and the decisions D1–D15 taken on 12–13 Dec 2026 (they complete section 3 below). **What is done and what is left: `docs/status.md`** (keep it updated). **Who does what until delivery: `docs/parallel.md`.** Problems go to `docs/issues.md`.
 
+**To do, with priorities:** [issue #44](https://github.com/carless7/steam_review_bombing/issues/44). State of the goals: `PYTHONPATH=src python -m radar.goals`. Agents start at `AGENTS.md`.
+
 - Course: Big Data Projects (Projecte Big Data, 103090-2627), MSc in Informatics Engineering, Universitat de Lleida.
 - Group of 3: Carles Sánchez, Matias Medina, Oriol Soldevila.
 - Proposal repository (read-only reference): https://github.com/TheSmuks/bigdata-proposal

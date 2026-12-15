@@ -299,5 +299,15 @@ class IncidentListTests(unittest.TestCase):
         self.assertEqual(detect.check_incidents(self.write(rows.to_dict("records"))), [])
 
 
+@unittest.skipUnless(HAS_PANDAS, "needs pandas")
+class ShareAtStartTests(unittest.TestCase):
+    def test_positive_flood_is_marked_and_negative_wave_is_not(self):
+        days = pd.to_datetime(["2024-01-01", "2024-01-02"])
+        alerts = pd.DataFrame({"appid": [1, 1, 2, 2], "day": list(days) * 2, "share_neg": [.1, .2, .1, .6], "share_med": .3})
+        inc = pd.DataFrame({"incident_id": ["flood", "wave"], "appid": [1, 2], "start_day": days[0], "source_type": "valve",
+                            "group": "causal", "detected": [False, True]})
+        self.assertEqual(detect.share_at_start(alerts, inc)["share not above baseline"].tolist(), [True, False])
+
+
 if __name__ == "__main__":
     unittest.main()

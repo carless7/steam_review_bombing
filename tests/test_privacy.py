@@ -105,6 +105,9 @@ class KAnonymityTests(unittest.TestCase):
         self.assertEqual(report["suppressed"], 3)
         self.assertAlmostEqual(report["suppression rate"], 3 / 200)
         self.assertGreaterEqual(report["smallest published class"], privacy.K)
+        # the order of the rows says nothing about the source: shuffled input, same file
+        again, _ = privacy.release_table(self.r.sample(frac=1, random_state=3))
+        pd.testing.assert_frame_equal(pub, again)
 
     def test_rare_languages_become_other(self):
         g = privacy.generalise(self.r)

@@ -1,0 +1,7 @@
+,% unique
+authors: language,0.0
+authors: language + num_reviews,0.21
+authors: language + num_reviews + playtime_forever,71.31
+authors: language + bands,0.01
+"reviews: release quasi-identifiers, before suppression",1.14
+"reviews: release quasi-identifiers, published",0.0
