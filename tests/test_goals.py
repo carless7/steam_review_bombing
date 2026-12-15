@@ -18,7 +18,7 @@ class GoalTests(unittest.TestCase):
         self.assertEqual(t["kappa between labelers (topic)"], "PENDING")      # saved, but with no double labels
         kappa = {"topic kappa": 0.6, "second labels confirmed as independent": False}
         state = lambda a: goals.goals({"labels_agreement": a}.get).set_index("metric").state["kappa between labelers (topic)"]
-        self.assertEqual(state(kappa), "PENDING")                             # nobody confirmed how they were made
+        self.assertEqual(state(kappa), "unverified")
         self.assertEqual(state(kappa | {"second labels confirmed as independent": True}), "done")
         self.assertEqual(t["precision by hand (episodes)"], "PENDING")        # not saved at all
 

@@ -6,7 +6,7 @@ Steam Review Radar: a university Big Data project, three people, delivery on Thu
 
 1. `git pull`, then read the goals and the to-do list: issue #44 (`gh issue view 44`).
 2. `PYTHONPATH=src python -m radar.goals` shows where each goal stands, from `results/`.
-3. Pick work: `gh issue list --milestone "Deliverable 2" --label P0`, then P1, then P2. Take the first one that is not `blocked` and fits the track of the person you help (`track-A` Carles, `track-B` Matias, `track-C` Oriol). Never do a `person-only` issue.
+3. Pick work: `gh issue list --milestone "Deliverable 2" --label P0`, then P1, then P2. Take the first one that is not `blocked`. The split by tracks ended on 15 Dec: ignore the `track-*` labels. Never do a `person-only` issue.
 4. Comment on the issue that you start. Put `Closes #n` in the pull request. If you stop halfway, comment what is left.
 5. Work that has no issue gets one first, with a priority. When an issue closes, tick it in #44 and remove `blocked` from the issues that waited for it.
 
@@ -18,7 +18,8 @@ Issues say what is left. `docs/status.md` records what was done, and `docs/issue
 |---|---|
 | `README.md` | Goals, data access, privacy rules, run order |
 | `docs/plan.md` | Pre-registered methods and decisions D1-D15 |
-| `docs/parallel.md` | Who owns each notebook and each section of the deliverable |
+| `docs/parallel.md` | The old split by tracks (superseded) |
+| `slides/` | The talk, with speaker notes |
 | `src/radar/` | The code; notebooks only call it |
 | `results/`, `release/`, `labels/` | The only outputs in git, written by `python -m radar.publish` |
 
