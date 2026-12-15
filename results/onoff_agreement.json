@@ -1,8 +1,8 @@
 {
  "bursts": 61,
- "agreement": 0.2786885245901639,
+ "agreement": 0.26229508196721313,
  "agreement of always answering the commonest type": 0.7704918032786885,
- "kappa": 0.030346820809248665,
+ "kappa": 0.019992859692966825,
  "by source": {
   "incident (both)": {
    "bursts": 5,
@@ -14,7 +14,7 @@
   },
   "incident (valve)": {
    "bursts": 35,
-   "agreement": 0.02857142857142857
+   "agreement": 0.0
   },
   "valve": {
    "bursts": 2,
@@ -22,8 +22,8 @@
   }
  },
  "truth -> predicted": {
-  "off_topic -> off_topic": 3,
-  "off_topic -> on_topic": 44,
+  "off_topic -> off_topic": 2,
+  "off_topic -> on_topic": 45,
   "on_topic -> on_topic": 14
  },
  "bursts without classified negatives": 0
