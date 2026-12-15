@@ -235,6 +235,35 @@ class BurstTests(unittest.TestCase):
                                "source": "incident"})
         ag = labels.burst_agreement(bt.reset_index(), bursts)
         self.assertEqual((ag["bursts"], ag["agreement"], ag["kappa"]), (2, 1.0, 1.0))
+        more = pd.concat([bursts, pd.DataFrame({"burst_id": ["empty"], "truth": ["off_topic"], "source": "valve"})])
+        ag = labels.burst_agreement(bt.reset_index(), more)
+        self.assertEqual((ag["bursts"], ag["bursts without classified negatives"]), (2, 1))
+        self.assertEqual(ag["by source"], {"incident": {"bursts": 2, "agreement": 1.0}})
+        with self.assertRaises(ValueError):                              # a typo in the hand check is not a disagreement
+            labels.burst_agreement(bt.reset_index(), bursts.assign(truth=["off_topic", "On-topic "]))
+
+    def test_bursts_with_the_chat_model(self):
+        neg = pd.DataFrame({"review_id": [1, 2], "burst_id": "a", "appid": 1, "sample_day": pd.Timestamp("2024-05-04").date(),
+                            "review_clean": "x", "language": "english", "game": "G"})
+        with tempfile.TemporaryDirectory() as tmp:
+            out = labels.classify_bursts(neg, None, Path(tmp) / "p.parquet", log=lambda m: None,
+                                         chat=FakeChat('{"about_game": false, "topic": "other"}'))
+        bt = labels.burst_topic_type(out, "llm_about_game")
+        self.assertEqual(bt.predicted.tolist(), ["off_topic"])
+        ag = labels.burst_agreement(bt, pd.DataFrame({"burst_id": ["a"], "truth": ["off_topic"], "source": "valve"}))
+        self.assertEqual(ag["agreement of always answering the commonest type"], 1.0)
+
+    def test_classify_bursts_asks_again_after_a_failed_call(self):
+        class Down:
+            def classify(self, state):
+                raise ConnectionError("down")
+        neg = pd.DataFrame({"review_id": [1], "burst_id": "a", "appid": 1, "sample_day": pd.Timestamp("2024-05-04").date(),
+                            "review_clean": "x", "language": "english", "game": "G"})
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "pred_bursts.parquet"
+            self.assertTrue(labels.classify_bursts(neg, Down(), path, log=lambda m: None).dm_error.notna().all())
+            out = labels.classify_bursts(neg, labels.DecisionClient(session=FakeSession()), path, log=lambda m: None)
+            self.assertTrue(out.dm_p_about_game.notna().all())
 
     def test_classify_bursts_is_incremental(self):
         session = FakeSession()

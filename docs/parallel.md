@@ -19,7 +19,7 @@ Round 1's `weekly_valve/` is on Drive since Mon 14 Dec, 19:36 (`data/raw/weekly_
 |---|---|---|---|
 | **Now, no gate** | Draft the 8.2.1 text frame (round 1's weekly Valve files are already on Drive) | **G1.** Then `05_labels` and `06_rag` setup + smoke cells on a T4. Write the 10 unanswerable RAG questions | Slide skeleton (one slide per goal, 10–15 min). "Use of generative AI" note in `deliverable2.ipynb` |
 | **After G1 + G2** | `04_detector` (official); fill the precision sheet with C (`labels/precision_check.csv`); start the phase-2 deep crawl | Draw the 300 sample (`05_labels`), hand-label it; write the 30 answerable RAG questions from silver reviews **before** the index is queried; decision model on the 300 | `03_explore`, `07_vote`, `08_privacy` (official); the 50 double labels of the 300; help A with the precision sheet |
-| **Wed 16** | Round 3 upload, `02_clean` again; 8.2.1 text | `05` on/off-topic of bursts (after round 3); `06_rag` (cut order: hybrid → dense only → no RAG, if not done by Wed 14:00); 8.2.2–8.2.4 text | `08` DP topic counts (after `05`); 8.2.5–8.2.6 text; 8.4 conclusions; slides from the saved results |
+| **Wed 16** | Round 3 upload, `02_clean` again; 8.2.1 text | `05` on/off-topic of bursts (after round 3); 8.2.2 text. Done early (15 Dec): `06_rag`, 8.2.3 and 8.2.4 text | `08` DP topic counts (after `05`); 8.2.5–8.2.6 text; 8.4 conclusions; slides from the saved results |
 | **Thu 17** | All: every number in text and slides checked against `results/`; rehearsal; delivery | | |
 
 After each official run: `python -m radar.publish`, then commit the `results/` files your notebooks wrote (README §6).
