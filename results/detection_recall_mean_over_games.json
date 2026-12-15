@@ -1,0 +1,9 @@
+{
+ "games (causal)": 28,
+ "recall, mean over games": 0.8214285714285714,
+ "recall, mean over games 95% CI": [
+  0.685,
+  0.935
+ ],
+ "largest game's share of causal incidents": 0.17307692307692307
+}
