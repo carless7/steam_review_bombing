@@ -1,0 +1,24 @@
+{
+ "chosen on dev": "game filter, bge-m3 + BM25, reranked",
+ "source review among the reranker's candidates": {
+  "dev": 0.25,
+  "holdout": 0.32,
+  "test": 0.7
+ },
+ "answers with the chosen method": {
+  "unanswerable": 10,
+  "refused when unanswerable": 0.7,
+  "answerable": 30,
+  "refused when answerable": 0.06666666666666667,
+  "answerable with the source review retrieved": 13,
+  "refused with the source review retrieved": 1,
+  "answers citing a review not retrieved": 1
+ },
+ "judge says yes to the source review (dev)": 0.88,
+ "judge says yes to a random review of the same game (dev)": 0.26,
+ "judge says yes to the other reviews of the top five (dev)": 0.8008213552361396,
+ "test questions with at least one of five reviews judged to answer (upper bound)": {
+  "pre-registered hybrid": 0.8,
+  "game filter, bge-m3 + BM25, reranked": 1.0
+ }
+}
