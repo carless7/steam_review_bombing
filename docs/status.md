@@ -1,10 +1,10 @@
 # Status: what is done and what is left
 
-Last update: Tue 15 Dec 2026, early morning (track A: phase-2 crawl and round 3; track B: results). Deadline: Thu 17 Dec. Decisions are in `docs/plan.md` (D1–D15), problems in `docs/issues.md`, the run order of the notebooks in the README. Tick a box and update the date when something changes. **Who does what until Thu, and the prompts for our agents: `docs/parallel.md`.**
+Last update: Tue 15 Dec 2026, afternoon (track A: 8.2.1 text, laptop raw deleted). Deadline: Thu 17 Dec. Decisions are in `docs/plan.md` (D1–D15), problems in `docs/issues.md`, the run order of the notebooks in the README. Tick a box and update the date when something changes. **Who does what until Thu, and the prompts for our agents: `docs/parallel.md`.**
 
 **What is left is in the GitHub issues, with priorities: start at [#44](https://github.com/carless7/steam_review_bombing/issues/44).** This file records what was done. `python -m radar.goals` shows the state of each goal.
 
-Legend: [x] done · [~] in progress · [ ] to do. "Code" means written and tested offline (110 tests); "run" means executed on the real data with the team salt, with saved outputs.
+Legend: [x] done · [~] in progress · [ ] to do. "Code" means written and tested offline (124 tests); "run" means executed on the real data with the team salt, with saved outputs.
 
 ## 1. Done
 
@@ -52,7 +52,7 @@ Legend: [x] done · [~] in progress · [ ] to do. "Code" means written and teste
 - [x] Upload round 1: only `raw/weekly_valve/` was still needed (round 2 replaced `raw/daily/`). Uploaded on Mon 14 Dec as `weekly_valve.zip` (no manifest), checked locally: 6 files, 3,330 lines that all parse (1,665 weeks, filter off and on), `radar.clean` 0 problems, 172 weeks with removed reviews (the 107 + 65 weeks of round 2's `daily_valve/`), `03_explore` runs end to end with the Valve section. Now in `BigData/data/raw/weekly_valve/` (md5 checked), zip deleted
 - [x] Upload round 2: on Drive since Mon 14 Dec, extracted into `BigData/data/{raw,labels,work}`; all 180 files match the manifest-checked copy (md5). `data/upload/round2_raw.zip` on Carles's laptop was **ready and checked** (355 MB, 179 files: `raw/daily/` again (replace), `raw/daily_valve/`, `raw/deep/`, `raw/valve_screen/`, `raw/first_day.json`, `labels/valve_periods.csv`, `work/deep_days_valve.csv`; rounds 1 + 2 unzipped together, `radar.clean` with a dummy salt: 0 problems, 24,931 game-days in 31 games), steps in `docs/data_upload.md`; then `02_clean` again. A second copy was checked off Drive on Mon 14 Dec: all 179 sha256 match the manifest, `radar.clean` with a throwaway salt gave the same counts (24,931 game-days, 1,204 Valve days, 185,187 deep and 1,985,654 sampled reviews, 0 problems), and 03, 07 and 08 ran end to end on round 2 alone (03 skips the Valve weekly section without round 1's `raw/weekly_valve/`; 08 skips its detector cell). Deep days missing from that silver: HD2 2025-05-27 (crawl pending, below), four pre-launch S−1 days, and ROME II 2021-05-26, which had 0 negatives. That copy is gitignored; delete it with the laptop copy after round 3 The local copy of `data/raw/` stays until round 3 is checked (deep phase 2 appends to `raw/deep/`), then it is deleted (it holds SteamIDs)
 - [x] G0 + G2 (Mon 14 Dec, 20:33–20:58): `BigData` (owned by Matias's account, Carles and Oriol as editors, no link sharing) has a new salt; the official `02_clean` ran on Matias's own machine with it: **salt fingerprint `8577bf5b`**, 0 problems (manifests: 179 files, 0 problems), 24,931 game-days and 8,196,226 reviews in the daily series. Bronze (942 files) and silver (63 files) uploaded to `BigData/data/`, checksums match. Carles and Oriol: compare the fingerprint in Colab (`02_clean` cell "Salt") before using silver
-- [x] Deep samples phase 2 and round 3 (Tue 15 Dec): the official `04_detector` gives the 215 episodes and 1,078 deep days of Carles's preview (0 missing, 0 extra), so `round3_raw.zip` was unpacked; `02_clean` again: 0 problems, 326,345 deep reviews in 31 games, `daily_series` unchanged. Raw, bronze and silver on Drive are the new ones (checked file by file) and the zip is deleted from Drive. Left for Carles: delete the laptop copies of `data/raw/` and `data/upload/`
+- [x] Deep samples phase 2 and round 3 (Tue 15 Dec): the official `04_detector` gives the 215 episodes and 1,078 deep days of Carles's preview (0 missing, 0 extra), so `round3_raw.zip` was unpacked; `02_clean` again: 0 problems, 326,345 deep reviews in 31 games, `daily_series` unchanged. Raw, bronze and silver on Drive are the new ones (checked file by file) and the zip is deleted from Drive. The laptop copies of `data/raw/` and `data/upload/` were deleted on Tue 15 Dec (only the three manifests are kept, in `data/work/manifests/`, without SteamIDs)
 
 **Human work**
 - [x] Incident list frozen (Mon 14 Dec, evening): 59 rows (19 news, 35 Valve, 5 both; 45 off-topic, 14 on-topic), `INCIDENTS_FROZEN = True`. HD2 anti-cheat stays `on_topic`, OW2 launch is `off_topic`, `hd2_roadmap_2026` checked (issues log, 14 Dec)
@@ -63,16 +63,15 @@ Legend: [x] done · [~] in progress · [ ] to do. "Code" means written and teste
 
 **Runs on the real data (Colab, in the README order)**
 - [x] `03_explore` (15 Dec, on the official silver, outside Colab)
-- [~] `04_detector`: official run done (Tue 15 Dec, on Matias's own machine, before `02_clean` for round 3): 215 episodes, causal recall 35 of 52 (67 %, target 80 %: not met), mean over games 82 %, sensitivity table saved. Missing: the hand check of `labels/precision_check.csv`, then its precision cell, and the text of 8.2.1
+- [~] `04_detector`: official run done (Tue 15 Dec, on Matias's own machine, before `02_clean` for round 3): 215 episodes, causal recall 35 of 52 (67 %, target 80 %: not met), mean over games 82 %, sensitivity table saved. The text of 8.2.1 is written (15 Dec), except its precision line. Missing: the hand check of `labels/precision_check.csv`, then the precision cell, then that line
 - [~] `05_labels`: decision model on the 300, topic F1 vs keywords and thresholds done (14 Dec). On/off-topic of the bursts done for the incidents and Valve's days (15 Dec). Run again with round 3 (15 Dec): all bursts are labelled, the alert episodes included. Missing: the hand check in `labels/precision_check.csv`, then run the burst cells again (the labels are saved, so it is quick) and update 8.2.2; and κ between labelers
 - [x] `06_rag`: index, hit@5 for dense / BM25 / hybrid, refusals (14 Dec; target not met, hybrid hit@5 0.23)
 - [x] `07_vote`: AUC legal vs leaky on the time split (15 Dec: 0.80 and 0.92)
 - [~] `08_privacy`: DP counts, information loss and k-anonymous table done (15 Dec; the DP daily counts are in `release/`, do not draw them again). Missing: the topic counts with ε = 0.2, which need `labels_work/pred_bursts.parquet` from the GPU machine
 
 **Deliverable and talk**
-- [~] `deliverable2.ipynb` section 8 drafted (14 Dec): 8.1 written from the code; 8.2 has one cell per saved result (it prints "not run yet" until the run), the text of 8.2.2, 8.2.3 and 8.2.4 is written (15 Dec), the rest is still to write; 8.3 summarises `docs/issues.md` up to 15 Dec (add later issues); 8.4 after the results
-- [~] "Use of generative AI" note, title and section table of `deliverable2.ipynb` updated (15 Dec); the three of us have to confirm the note
-- [~] 8.2.1, 8.2.5, 8.2.6 and 8.4 drafted (15 Dec); 8.2.1 and 8.4 need the precision, 8.2.6 the topic counts
+- [~] `deliverable2.ipynb` section 8 drafted (14 Dec): 8.1 written from the code; 8.2 has one cell per saved result (it prints "not run yet" until the run), the text of 8.2.1 (except precision), 8.2.2, 8.2.3 and 8.2.4 is written (15 Dec), 8.2.5, 8.2.6 and 8.4 are drafted (the topic counts and the precision are missing); the title and the sections table now say deliverable 2 (15 Dec); 8.3 summarises `docs/issues.md` up to 15 Dec (add later issues); 8.4 after the results
+- [~] "Use of generative AI" note, of `deliverable2.ipynb` updated (15 Dec); the three of us have to confirm the note
 - [ ] After the runs: `python -m radar.publish`, then commit `results/`, `release/` and `labels/` (README §6)
 - [ ] Every number in the text and the slides checked against a saved output
 - [ ] Slides and a 10–15 min talk; rehearsal

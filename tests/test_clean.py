@@ -222,21 +222,22 @@ class PipelineTests(unittest.TestCase):
 @unittest.skipUnless(HAS_ARROW, "needs pandas")
 class MergeRoundsTests(unittest.TestCase):
     def test_later_round_replaces_and_manifest_checks(self):
+        # bytes, not text: on Windows write_text adds a CR per line and the manifest sizes no longer match
         with tempfile.TemporaryDirectory() as tmp:
             big = Path(tmp)
             data = big / "data"
             (data / "raw" / "daily").mkdir(parents=True)
-            (data / "raw" / "daily" / "1.jsonl").write_text("round one\n")
-            (data / "raw" / "MANIFEST_round1.csv").write_text("file,bytes\nraw/daily/1.jsonl,10\n")
+            (data / "raw" / "daily" / "1.jsonl").write_bytes(b"round one\n")
+            (data / "raw" / "MANIFEST_round1.csv").write_bytes(b"file,bytes\nraw/daily/1.jsonl,10\n")
             r2 = big / "round2_raw"
             (r2 / "raw" / "daily").mkdir(parents=True)
             (r2 / "labels").mkdir()
-            (r2 / "raw" / "daily" / "1.jsonl").write_text("round two, longer\n")
-            (r2 / "labels" / "v.csv").write_text("x\n")
-            (r2 / "raw" / "MANIFEST_round2.csv").write_text(
-                "file,bytes\nraw/daily/1.jsonl,18\nlabels/v.csv,2\nraw/deep/9.jsonl,5\n")
+            (r2 / "raw" / "daily" / "1.jsonl").write_bytes(b"round two, longer\n")
+            (r2 / "labels" / "v.csv").write_bytes(b"x\n")
+            (r2 / "raw" / "MANIFEST_round2.csv").write_bytes(
+                b"file,bytes\nraw/daily/1.jsonl,18\nlabels/v.csv,2\nraw/deep/9.jsonl,5\n")
             problems = clean.merge_rounds(data)
-            self.assertEqual((data / "raw" / "daily" / "1.jsonl").read_text(), "round two, longer\n")
+            self.assertEqual((data / "raw" / "daily" / "1.jsonl").read_bytes(), b"round two, longer\n")
             self.assertTrue((data / "labels" / "v.csv").exists())
             self.assertEqual(problems, ["raw/deep/9.jsonl: missing"])
 

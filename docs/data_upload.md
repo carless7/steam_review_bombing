@@ -96,22 +96,53 @@ On Mon 14 Dec round 2 went up already extracted, as `BigData/round2_raw/` (`raw/
 2. **Each of us, once:** if `BigData` is in "Shared with me" rather than in your own My Drive, right-click it → Organise → Add shortcut → My Drive. The notebooks look for `/content/drive/MyDrive/BigData/data` and stop with this hint if it is missing.
 3. **Run `02_clean`.** Its cell "Merge the uploaded rounds" (`clean.merge_rounds`) copies the round folder into `data/`, checks every file against the manifests and must print 0 problems. Then delete the `round*_raw` folders in Drive, and the rest of the notebook builds bronze and silver as above.
 
-## Round 3: ready (Tue 15 Dec, 01:45 local), upload after the official `04_detector`
+## Round 3: done (Tue 15 Dec)
 
-The phase-2 deep crawl ran on Mon 14 Dec night, before the official `04_detector`, from a local replay of the primary detector (issues log, 15 Dec). The primary rule reads only `silver/daily_series.parquet`, which has no salted column, so the official run must give the same episodes. Round 3 goes up only after that check.
+**Done.** The official `04_detector` ran on Matias's machine and the cell below printed 215 episodes and 1,078 deep days, 0 missing and 0 extra, so it unpacked the zip; `02_clean` then gave 0 problems and 326,345 deep reviews in 31 games (`docs/status.md`). The zip is deleted from Drive, and the laptop copies of `data/raw/` and `data/upload/` were deleted on Tue 15 Dec (they held SteamIDs); only the three manifests are kept, in `data/work/manifests/` (no SteamIDs). The steps as they were run:
 
-`data/upload/round3_raw/` on Carles's laptop holds the 30 files of `raw/deep/` that changed (whole files, 2 of them new: Terraria and Stardew Valley), 283 MB, and `raw/MANIFEST_round3.csv` (`file,bytes,lines,sha256`). `radar.clean` on the data after phase 2, with a dummy salt: 0 problems, 326,345 deep reviews in 31 games (185,187 in 29 after round 2); the daily series, the Valve tables and the sampled reviews are unchanged.
+The phase-2 deep crawl ran on Mon 14 Dec night, before the official `04_detector`, from a local replay of the primary detector (issues log, 15 Dec). The primary rule reads only `silver/daily_series.parquet`, which has no salted column, so the official run must give the same episodes. Round 3 is unpacked only after that check, which a cell does by itself.
 
-1. **Check first** (Carles, after the official `04_detector`): the official `silver/episodes_primary.parquet` has the same episodes as the preview (`data/work/episodes_preview.parquet` on the laptop: 215 episodes). If some differ, crawl them on top (the `deep` job is resumable) and rebuild round 3.
-2. Upload the folder `round3_raw` into `MyDrive/BigData/`, so it becomes `BigData/round3_raw/raw/...`.
-3. Run `02_clean`. Its merge cell copies the 30 files over `data/raw/deep/` and checks them against `MANIFEST_round3.csv`: it must print 0 problems. Then delete `BigData/round3_raw/`. The rest of `02_clean` should end with 0 problems and 326,345 deep reviews.
-4. Then delete the laptop copy of `data/raw/` and the round folders in `data/upload/` (they hold SteamIDs).
+`round3_raw.zip` (66.1 MB; sha256 `0e71fe58…42d83`) unpacks to `round3_raw/`: the 30 files of `raw/deep/` that changed (whole files, 2 of them new: Terraria and Stardew Valley), `raw/MANIFEST_round3.csv` (`file,bytes,lines,sha256`) and `work/deep_days_phase2.csv` (the 1,078 game-days crawled: every incident day `[S − 1, E + 1]` and the first 7 days of each of the preview's 215 episodes, by the code of `01_ingest` cell 13). 283.4 MB unpacked. `radar.clean` on the data after phase 2, with a dummy salt: 0 problems, 326,345 deep reviews in 31 games (185,187 in 29 after round 2); the daily series, the Valve tables and the sampled reviews are unchanged, so `04_detector` (its Isolation Forest reads the daily samples, not the deep ones) does not need to run again.
+
+1. Put `round3_raw.zip` in `MyDrive/BigData/`, as it is (not inside `data/`, not unpacked).
+2. Run the official `04_detector`, then this cell at its end. It recomputes the deep days from the official episodes and unpacks the zip into `BigData/round3_raw/` only if they are exactly the crawled ones; otherwise it prints the missing and extra days and unpacks nothing (send them to Carles: the extra days are crawled on top, the `deep` job is resumable, and round 3 is rebuilt).
+
+   ```python
+   # Round 3 gate: paste at the end of 04_detector, after Run all (uses REPO, DATA, detect, pd, Path from its cells).
+   # It unpacks BigData/round3_raw.zip only if the official episodes give exactly the deep days crawled on 14 Dec.
+   import zipfile
+   ZIP = DATA.parent / "round3_raw.zip"
+   inc = detect.load_incidents(Path(REPO) / "labels" / "incidents.csv")
+   ep = pd.read_parquet(DATA / "silver" / "episodes_primary.parquet")
+   one = pd.Timedelta(days=1)
+   days = [(r.appid, d) for r in inc.itertuples() for d in pd.date_range(r.start_day - one, r.end_day + one)]
+   days += [(r.appid, d) for r in ep.itertuples() for d in pd.date_range(r.start, min(r.end, r.start + 6 * one))]
+   official = {(int(a), d.strftime("%Y-%m-%d")) for a, d in days}
+   with zipfile.ZipFile(ZIP) as z:
+       crawled = pd.read_csv(z.open("round3_raw/work/deep_days_phase2.csv"), dtype={"day": str})
+   crawled = {(int(a), d) for a, d in crawled.itertuples(index=False)}
+   missing, extra = sorted(official - crawled), sorted(crawled - official)
+   print(f"{len(ep)} episodes, {len(official)} deep days; crawled {len(crawled)}; missing {len(missing)}, extra {len(extra)}")
+   if missing or extra:
+       print("STOP, nothing unpacked. Send Carles these two lines:")
+       print("missing", missing)
+       print("extra", extra)
+   else:
+       with zipfile.ZipFile(ZIP) as z:
+           z.extractall(DATA.parent)
+       print(f"OK: unpacked into {DATA.parent / 'round3_raw'}. Now run 02_clean (merge: 0 problems; "
+             "326,345 deep reviews), then delete BigData/round3_raw/ and BigData/round3_raw.zip")
+   ```
+3. Run `02_clean`. Its merge cell copies the 30 files over `data/raw/deep/` and checks them against `MANIFEST_round3.csv`: it must print 0 problems. The rest of `02_clean` should end with 0 problems and 326,345 deep reviews. Then delete `BigData/round3_raw/` and `BigData/round3_raw.zip`.
+4. Delete the laptop copy of `data/raw/` and `data/upload/` (they hold SteamIDs).
+
+Rehearsed on the laptop (Tue 15 Dec): rounds 1 and 2 unpacked into a scratch `BigData/data/` as on Drive, the zip next to it; the cell stopped with one preview episode removed and unpacked with all 215; `merge_rounds`: 187 files in the manifests, 0 problems; `radar.clean` with a dummy salt: 0 problems, 326,345 deep reviews in 31 games, 24,931 game-days and 8,196,226 reviews. The scratch copy was deleted.
 
 ## What is left after round 2
 
 1. **Incident freeze** (human). The draft in `labels/incidents.csv` has 59 rows: 19 news, 35 Valve and 5 merged (`detect.valve_incident_rows` gave 40 Valve rows; 5 overlap a news row and are merged). Decide the open `topic_type`s (HD2 anti-cheat, OW2 launch) and check `hd2_roadmap_2026` by hand (notes in the file), then commit with `INCIDENTS_FROZEN = True`. It blocks `04_detector` and the 300 sample.
 2. `04_detector`: the official run on the frozen list. It writes the alert days.
-3. Deep samples phase 2, for the alert days that are not incident days: crawled on Mon 14 Dec night; round 3 above, then `02_clean` once more.
+3. Deep samples phase 2, for the alert days that are not incident days: crawled on Mon 14 Dec night; round 3 above, then `02_clean` once more. **Done Tue 15 Dec.**
 4. `05_labels` (the 300 sample, 50 labelled twice), `06_rag`, and `07_vote` and `08_privacy` again on the final silver.
 
-The laptop copy of `data/raw/` stays until round 3 has been checked on Drive. The phase-2 deep samples are appended to the round-2 files in `raw/deep/`; a fresh file would overwrite them on Drive. After that check, the laptop copy is deleted, because it holds SteamIDs.
+The laptop copy of `data/raw/` stayed until round 3 had been checked on Drive (the phase-2 deep samples were appended to the round-2 files in `raw/deep/`). It was deleted on Tue 15 Dec, with `data/upload/`, because it held SteamIDs.
