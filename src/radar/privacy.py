@@ -4,7 +4,8 @@ Two public products, and how much information they lose:
 - DP daily counts per game and day: total reviews (ε = 0.5) and negatives (ε = 0.3), Laplace noise with
   scale sensitivity/ε, rounded, clipped at 0, negatives ≤ total (post-processing keeps the guarantee).
   Sensitivity 1: one review per account and game, each review in one day, so the days compose in parallel
-  and the two counts add up to ε = 0.8 per account and game (0.8k for one that reviewed k of our games).
+  and the two counts add up to ε = 0.8 per account and game (0.8k for one that reviewed k of our games),
+  for a fixed list of games and days (a series starts on the day of the first review, which is exact data).
   Topic counts of flagged days use ε = 0.2 (`dp_topic_counts`) for the counting step only: the days and the
   sample (at most 500 random negatives per burst) come from the exact data, outside the guarantee.
 - A k-anonymous review-level table (k ≥ 5) on (game, month, language, playtime band, reviews band), with
@@ -83,13 +84,15 @@ def public_counts(dp: pd.DataFrame) -> pd.DataFrame:
 
 
 def budget_table(series: pd.DataFrame) -> pd.DataFrame:
-    """ε spent per game and month: parallel across days, sequential across the three query types."""
+    """ε of the daily counts per game and month: parallel across days, sequential across totals and negatives.
+    The topic counts are not in the sum: their days and sample come from the exact data (module docstring)."""
     s = series.assign(month=series.day.dt.strftime("%Y-%m"))
     b = s.groupby(["appid", "month"]).size().rename("days").reset_index()
     b.insert(1, "game", b.appid.map(ALL_GAMES))
-    for name, eps in EPSILON.items():
+    daily = {k: v for k, v in EPSILON.items() if k.startswith("daily")}
+    for name, eps in daily.items():
         b[f"ε {name}"] = eps
-    b["ε total"] = sum(EPSILON.values())
+    b["ε daily counts"] = sum(daily.values())
     return b
 
 
