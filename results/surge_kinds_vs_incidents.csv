@@ -1,0 +1,13 @@
+source,truth,kind,incidents
+Valve only,off_topic,Steam event,11
+Valve only,off_topic,negative wave: about the game,6
+Valve only,off_topic,negative wave: review bomb,8
+Valve only,off_topic,negative wave: undecided,4
+Valve only,off_topic,no surge,3
+Valve only,off_topic,unconfirmed surge,3
+news,off_topic,negative wave: review bomb,6
+news,off_topic,negative wave: undecided,2
+news,off_topic,no surge,2
+news,on_topic,negative wave: about the game,7
+news,on_topic,negative wave: undecided,4
+news,on_topic,no surge,3

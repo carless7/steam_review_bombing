@@ -300,6 +300,27 @@ class IncidentListTests(unittest.TestCase):
 
 
 @unittest.skipUnless(HAS_PANDAS, "needs pandas")
+class SurgeTests(unittest.TestCase):
+    def test_only_an_off_topic_negative_wave_is_a_bomb(self):
+        days = pd.date_range("2024-03-01", periods=9)
+        det = pd.DataFrame({"appid": 1, "day": days, "n": 500, "negative": 50, "z_neg": 0.0,
+                            "z_tot": [9, 0, 9, 0, 0, 0, 9, 0, 9.0], "alert": [True, False, True, False, True, False, False, False, False]})
+        s = detect.surges(det)
+        self.assertEqual(int(s.alert.sum()), 5)                          # two surges without negatives, and a wave without volume
+        at = lambda i: {"appid": 1, "start": days[i], "end": days[i], "reviews": 100}
+        readings = pd.DataFrame([at(0) | {"low": .6, "high": .9}, at(2) | {"low": .0, "high": .2}, at(6) | {"low": .6, "high": .9}])
+        events = [{"start": "2024-03-10", "end": "2024-03-12"}]
+        self.assertEqual(detect.surge_kinds(s, readings, events).kind.tolist(),
+                         [detect.BOMB, detect.ABOUT_GAME, detect.UNDECIDED, detect.UNCONFIRMED, detect.STEAM_EVENT])
+
+    def test_chance_grows_with_the_alerts(self):
+        det = pd.DataFrame({"appid": 1, "day": pd.date_range("2024-01-01", periods=30), "alert": False})
+        inc = pd.DataFrame({"appid": [1], "group": ["causal"]})
+        self.assertEqual(detect.chance_hits(det, inc), 0)
+        self.assertEqual(detect.chance_hits(det.assign(alert=True), inc), 1)
+
+
+@unittest.skipUnless(HAS_PANDAS, "needs pandas")
 class ShareAtStartTests(unittest.TestCase):
     def test_positive_flood_is_marked_and_negative_wave_is_not(self):
         days = pd.to_datetime(["2024-01-01", "2024-01-02"])
