@@ -456,7 +456,8 @@ def burst_windows(incidents: pd.DataFrame, episodes: pd.DataFrame | None = None,
                      & (incidents.end_day + one >= start)).any()) if len(incidents) else False
 
     rows = [{"burst_id": i.incident_id, "appid": int(i.appid), "start": i.start_day, "end": i.end_day,
-             "truth": i.get("topic_type"), "source": "incident"} for _, i in incidents.iterrows()]
+             "truth": i.get("topic_type"),
+             "source": f"incident ({i.source_type})" if "source_type" in incidents else "incident"} for _, i in incidents.iterrows()]
     if episodes is not None and len(episodes):
         truth = check.set_index("episode_id").topic_type if check is not None and "topic_type" in check else pd.Series(dtype=str)
         for _, e in episodes.iterrows():
@@ -500,6 +501,8 @@ def classify_bursts(neg: pd.DataFrame, decision: DecisionClient, path, log=print
     old = pd.read_parquet(path) if path.exists() else None
     done = (pd.DataFrame({"review_id": pd.Series(dtype="int64")}) if old is None else
             old.drop(columns=BURST_KEYS[1:], errors="ignore").drop_duplicates("review_id"))
+    if "dm_error" in done:                                # a failed call is not an answer: ask again
+        done = done[done.dm_error.isna()]
     todo = neg.drop_duplicates("review_id")
     todo = todo[~todo.review_id.isin(done.review_id)]
     if len(todo):
@@ -526,10 +529,17 @@ def burst_topic_type(pred: pd.DataFrame, p_col: str = "dm_p_about_game", min_rev
 
 
 def burst_agreement(predicted: pd.DataFrame, bursts: pd.DataFrame) -> dict:
-    """Agreement and Cohen's kappa of the predicted on/off-topic against the ground truth."""
+    """Agreement and Cohen's kappa of the predicted on/off-topic against the ground truth, overall and with
+    the number of bursts per source (news and Valve incidents apart, the two halves of the target)."""
+    bad = set(bursts.truth.dropna()) - {"on_topic", "off_topic"}
+    if bad:
+        raise ValueError(f"unknown topic_type {sorted(bad)}: use on_topic or off_topic")
     d = predicted.merge(bursts[["burst_id", "truth", "source"]], on="burst_id").dropna(subset=["truth"])
     if d.empty:
         return {"bursts": 0}
     return {"bursts": len(d), "agreement": float((d.predicted == d.truth).mean()),
             "kappa": kappa(d.truth, d.predicted) if d.truth.nunique() > 1 or d.predicted.nunique() > 1 else np.nan,
-            "by source": d.assign(ok=d.predicted == d.truth).groupby("source").ok.mean().to_dict()}
+            "by source": {s: {"bursts": len(g), "agreement": float((g.predicted == g.truth).mean())}
+                          for s, g in d.groupby("source")},
+            "truth -> predicted": {f"{t} -> {p}": int(n) for (t, p), n in d.groupby(["truth", "predicted"]).size().items()},
+            "bursts without classified negatives": int((~bursts[bursts.truth.notna()].burst_id.isin(predicted.burst_id)).sum())}
