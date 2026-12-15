@@ -32,7 +32,7 @@ SEED = 42
 TOP_LANGUAGES = 15
 CV_MAX_ROWS = 300_000          # cross-validation on a random subsample of train (kept in time order)
 
-# Known when the review is written
+# Known when the review is written (for an edited review the length is that of the current text: see edit_check)
 LEGAL_NUMERIC = ["log_playtime_at_review", "log_text_len", "days_since_first_review",
                  "steam_purchase", "received_for_free", "early_access"]
 LEGAL_CATEGORICAL = ["language_top", "game", "weekday"]
@@ -199,3 +199,18 @@ def split_summary(features: pd.DataFrame, cutoff: pd.Timestamp = CUTOFF) -> pd.D
     return pd.DataFrame({name: {"reviews": len(d), "from": d.created.min(), "to": d.created.max(),
                                 "% positive": round(100 * d.y.mean(), 1) if len(d) else np.nan}
                          for name, d in [("train", train), ("test", test)]}).T
+
+
+def edit_check(features: pd.DataFrame, cutoff: pd.Timestamp = CUTOFF) -> pd.DataFrame:
+    """Exploratory (plan section 7): the length of an edited review is that of its current text, not of the
+    one first written. Test AUC of the legal gradient boosting as it is, without the length, and on unedited reviews."""
+    rows = []
+    for name, f, numeric in [("legal features", features, LEGAL_NUMERIC),
+                             ("without the text length", features, [c for c in LEGAL_NUMERIC if c != "log_text_len"]),
+                             ("only reviews never edited", features[features.edited == 0], LEGAL_NUMERIC)]:
+        train, test = time_split(f, cutoff)
+        cols = numeric + LEGAL_CATEGORICAL
+        model = models(numeric)["gradient boosting"].fit(train[cols], train.y.astype(int))
+        rows.append({"check": name, "train reviews": len(train), "test reviews": len(test),
+                     "test_auc": roc_auc_score(test.y.astype(int), model.predict_proba(test[cols])[:, 1])})
+    return pd.DataFrame(rows)

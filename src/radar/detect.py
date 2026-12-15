@@ -362,7 +362,8 @@ IFOREST_CAUSAL = IFOREST_FEATURES[:-1]      # num_reviews is measured at crawl t
 
 
 def daily_features(reviews: pd.DataFrame, window: int = 28, rare: float = 0.01, min_chars: int = 10) -> pd.DataFrame:
-    """Reviewer features per game and day from the daily samples (silver reviews), all causal.
+    """Reviewer features per game and day from the daily samples (silver reviews). They use no later day,
+    except that `num_reviews` was measured when we crawled (IFOREST_CAUSAL leaves it out).
 
     share_under_1h: reviews written with < 60 min played; share_new_lang: reviews in languages with
     < 1 % of the sample of the previous 28 days; share_dup_neg: negative reviews whose text (lowercase,
