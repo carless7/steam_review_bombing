@@ -252,6 +252,9 @@ class BurstTests(unittest.TestCase):
         self.assertEqual((out["agreement"], out["agreement, news bursts"], out["news bursts"]), (1.0, 1.0, 2))
         self.assertEqual(out["only bursts whose 95% interval excludes one half"]["news"],
                          {"bursts": 2, "undecided": 0, "decided": 2, "decided and right": 2})
+        mixed = labels.corrected_agreement(types, bursts.assign(source=["valve", "episode"]), conf)   # checked episodes are not Valve's
+        groups = mixed["only bursts whose 95% interval excludes one half"]
+        self.assertEqual([groups[g]["bursts"] for g in ("news", "Valve only", "episodes")], [0, 1, 1])
         low, high = labels.corrected_share_interval([0.25, 0.25], [20, 500], 0.4, 100, 0.1, 100)
         self.assertTrue((low < 0.5).all() and (high > 0.5).all())        # a true share of one half is never decided
         self.assertGreater(high[0] - low[0], high[1] - low[1])           # fewer reviews, wider interval

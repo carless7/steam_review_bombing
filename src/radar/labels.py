@@ -576,6 +576,7 @@ def corrected_agreement(types: pd.DataFrame, bursts: pd.DataFrame, confusion: pd
     known = types[["burst_id", "share_off", "reviews"]].merge(bursts[["burst_id", "truth", "source"]], on="burst_id").dropna(subset=["truth"])
     right = (known.share_off.to_numpy()[None, :] >= cuts[:, None]) == (known.truth == "off_topic").to_numpy()[None, :]
     news = known.source.isin(["incident (news)", "incident (both)"]).to_numpy()
+    episodes = (known.source == "episode").to_numpy()          # alert episodes outside incidents, typed in the hand check
     low, high = corrected_share_interval(known.share_off, known.reviews, tpr, int(n["no"]), fpr, int(n["yes"]))
     reading = np.where(low > 0.5, "off_topic", np.where(high < 0.5, "on_topic", "undecided"))
     def decided(group):
@@ -588,7 +589,8 @@ def corrected_agreement(types: pd.DataFrame, bursts: pd.DataFrame, confusion: pd
             "news bursts": int(news.sum()),
             "agreement, news bursts": float((((known.share_off >= cut) == (known.truth == "off_topic"))[news]).mean()) if news.any() else np.nan,
             "agreement, news bursts 95% range (cut only)": interval(right[:, news].mean(axis=1)) if news.any() else None,
-            "only bursts whose 95% interval excludes one half": {"news": decided(news), "Valve only": decided(~news)}}
+            "only bursts whose 95% interval excludes one half": {"news": decided(news), "Valve only": decided(~news & ~episodes),
+                                                                 "episodes": decided(episodes)}}
 
 
 def burst_agreement(predicted: pd.DataFrame, bursts: pd.DataFrame) -> dict:
