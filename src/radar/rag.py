@@ -266,7 +266,7 @@ def game_in_question(question: str) -> int | None:
 class Reranker:
     """Cross-encoder that reads the question and the review together; loaded on first use."""
 
-    def __init__(self, model: str = RERANK_MODEL, device: str | None = None, batch_size: int = 32):
+    def __init__(self, model: str = RERANK_MODEL, device: str | None = None, batch_size: int = 8):
         self.model_name, self.device, self.batch_size, self._model = model, device, batch_size, None
 
     def score(self, question: str, texts) -> np.ndarray:

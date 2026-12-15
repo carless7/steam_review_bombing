@@ -1,0 +1,31 @@
+split,method,k,questions,hit@k
+dev,pre-registered hybrid,1,100,0.02
+dev,pre-registered hybrid,3,100,0.06
+dev,pre-registered hybrid,5,100,0.08
+dev,"game filter, BM25",1,100,0.05
+dev,"game filter, BM25",3,100,0.08
+dev,"game filter, BM25",5,100,0.09
+dev,"game filter, hybrid",1,100,0.05
+dev,"game filter, hybrid",3,100,0.07
+dev,"game filter, hybrid",5,100,0.1
+dev,"game filter, bge-m3",1,100,0.08
+dev,"game filter, bge-m3",3,100,0.09
+dev,"game filter, bge-m3",5,100,0.09
+dev,"game filter, hybrid with bge-m3",1,100,0.06
+dev,"game filter, hybrid with bge-m3",3,100,0.09
+dev,"game filter, hybrid with bge-m3",5,100,0.12
+dev,"game filter, bge-m3 + BM25, reranked",1,100,0.08
+dev,"game filter, bge-m3 + BM25, reranked",3,100,0.11
+dev,"game filter, bge-m3 + BM25, reranked",5,100,0.13
+holdout,pre-registered hybrid,1,100,0.05
+holdout,pre-registered hybrid,3,100,0.08
+holdout,pre-registered hybrid,5,100,0.11
+holdout,"game filter, bge-m3 + BM25, reranked",1,100,0.05
+holdout,"game filter, bge-m3 + BM25, reranked",3,100,0.07
+holdout,"game filter, bge-m3 + BM25, reranked",5,100,0.08
+test,pre-registered hybrid,1,30,0.1
+test,pre-registered hybrid,3,30,0.13333333333333333
+test,pre-registered hybrid,5,30,0.23333333333333334
+test,"game filter, bge-m3 + BM25, reranked",1,30,0.26666666666666666
+test,"game filter, bge-m3 + BM25, reranked",3,30,0.4
+test,"game filter, bge-m3 + BM25, reranked",5,30,0.43333333333333335

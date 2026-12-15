@@ -28,3 +28,16 @@ rag_model_versions,rag_model_versions.csv,2026-12-15T03:10:45+00:00,df4488b
 rag_hit_at_k,rag_hit_at_k.csv,2026-12-15T03:11:10+00:00,df4488b
 rag_dense_ranks,rag_dense_ranks.csv,2026-12-15T03:11:10+00:00,df4488b
 rag_refusal,rag_refusal.json,2026-12-15T03:11:11+00:00,df4488b
+labels_model_versions,labels_model_versions.csv,2026-12-15T06:09:44+00:00,def608d
+onoff_agreement,onoff_agreement.json,2026-12-15T06:09:52+00:00,def608d
+onoff_bursts,onoff_bursts.csv,2026-12-15T06:09:52+00:00,def608d
+onoff_agreement_chat,onoff_agreement_chat.json,2026-12-15T06:57:11+00:00,def608d
+onoff_bursts_chat,onoff_bursts_chat.csv,2026-12-15T06:57:11+00:00,def608d
+rag_model_versions,rag_model_versions.csv,2026-12-15T06:57:13+00:00,def608d
+rag_hit_at_k,rag_hit_at_k.csv,2026-12-15T06:57:39+00:00,def608d
+rag_dense_ranks,rag_dense_ranks.csv,2026-12-15T06:57:40+00:00,def608d
+rag_model_versions,rag_model_versions.csv,2026-12-15T07:19:21+00:00,faa7ecc
+rag_hit_at_k,rag_hit_at_k.csv,2026-12-15T07:19:48+00:00,faa7ecc
+rag_dense_ranks,rag_dense_ranks.csv,2026-12-15T07:19:48+00:00,faa7ecc
+rag_exploratory_hits,rag_exploratory_hits.csv,2026-12-15T07:29:01+00:00,faa7ecc
+rag_exploratory_summary,rag_exploratory_summary.json,2026-12-15T07:40:18+00:00,faa7ecc

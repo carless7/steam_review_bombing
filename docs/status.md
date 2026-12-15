@@ -55,20 +55,20 @@ Legend: [x] done · [~] in progress · [ ] to do. "Code" means written and teste
 **Human work**
 - [x] Incident list frozen (Mon 14 Dec, evening): 59 rows (19 news, 35 Valve, 5 both; 45 off-topic, 14 on-topic), `INCIDENTS_FROZEN = True`. HD2 anti-cheat stays `on_topic`, OW2 launch is `off_topic`, `hd2_roadmap_2026` checked (issues log, 14 Dec)
 - [x] Deep crawl of 2025-05-27 (HD2): fetched with phase 2 (15 Dec)
-- [~] Hand labels: the 300 negatives and the 30 dev reviews are labelled (Matias, 14 Dec). Missing: Oriol's 50 second labels (`data/labels_work/sheet_oriol.csv` on Drive); then run the agreement cell of `05_labels` and commit `labels/topics_hand.csv` (ids and labels only)
+- [~] Hand labels: the 300 negatives and the 30 dev reviews are labelled (Matias, 14 Dec) and `labels/topics_hand.csv` is committed. The 50 second labels (`data/labels_work/sheet_oriol.csv` on Drive) are not done and the text says so; if they arrive, run the agreement cell of `05_labels` and update 8.1.6 and 8.2.3
 - [x] RAG test set in `labels/rag_questions.csv`: 10 unanswerable (`u01`–`u10`) and 30 answerable questions (each with its source review), committed before the index was queried (14 Dec)
 - [ ] Precision check by hand of the detector episodes (verdict, cause, on/off-topic for episodes outside incidents); commit `labels/precision_check.csv`
 
 **Runs on the real data (Colab, in the README order)**
 - [ ] `03_explore`
 - [ ] `04_detector`: evaluation on the frozen list (overall and by source: news / Valve), sensitivity table with the Isolation Forest
-- [~] `05_labels`: decision model on the 300, topic F1 vs keywords and thresholds done (14 Dec). Missing: κ between labelers (Oriol's labels) and on/off-topic of the bursts (needs `silver/episodes_primary.parquet` and `labels/precision_check.csv` from `04_detector`)
+- [~] `05_labels`: decision model on the 300, topic F1 vs keywords and thresholds done (14 Dec). On/off-topic of the bursts done for the incidents and Valve's days (15 Dec). Missing: the alert episodes outside incidents (needs `silver/episodes_primary.parquet` and `labels/precision_check.csv` from `04_detector`, then run the burst cells again and update 8.2.2) and κ between labelers
 - [x] `06_rag`: index, hit@5 for dense / BM25 / hybrid, refusals (14 Dec; target not met, hybrid hit@5 0.23)
 - [ ] `07_vote`: AUC legal vs leaky on the time split
 - [ ] `08_privacy`: DP counts, information loss, k-anonymous table; topic counts with ε = 0.2 once `05_labels` has run
 
 **Deliverable and talk**
-- [~] `deliverable2.ipynb` section 8 drafted (14 Dec): 8.1 written from the code; 8.2 has one cell per saved result (it prints "not run yet" until the run), the text of 8.2.3 and 8.2.4 is written (15 Dec), the rest is still to write; 8.3 summarises `docs/issues.md` up to 15 Dec (add later issues); 8.4 after the results
+- [~] `deliverable2.ipynb` section 8 drafted (14 Dec): 8.1 written from the code; 8.2 has one cell per saved result (it prints "not run yet" until the run), the text of 8.2.2, 8.2.3 and 8.2.4 is written (15 Dec), the rest is still to write; 8.3 summarises `docs/issues.md` up to 15 Dec (add later issues); 8.4 after the results
 - [ ] Update the "Use of generative AI" note at the top of `deliverable2.ipynb`
 - [ ] After the runs: `python -m radar.publish`, then commit `results/`, `release/` and `labels/` (README §6)
 - [ ] Every number in the text and the slides checked against a saved output
