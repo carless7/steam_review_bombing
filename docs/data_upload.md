@@ -96,16 +96,45 @@ On Mon 14 Dec round 2 went up already extracted, as `BigData/round2_raw/` (`raw/
 2. **Each of us, once:** if `BigData` is in "Shared with me" rather than in your own My Drive, right-click it → Organise → Add shortcut → My Drive. The notebooks look for `/content/drive/MyDrive/BigData/data` and stop with this hint if it is missing.
 3. **Run `02_clean`.** Its cell "Merge the uploaded rounds" (`clean.merge_rounds`) copies the round folder into `data/`, checks every file against the manifests and must print 0 problems. Then delete the `round*_raw` folders in Drive, and the rest of the notebook builds bronze and silver as above.
 
-## Round 3: ready (Tue 15 Dec, 01:45 local), upload after the official `04_detector`
+## Round 3: ready (Tue 15 Dec), upload after the official `04_detector`
 
-The phase-2 deep crawl ran on Mon 14 Dec night, before the official `04_detector`, from a local replay of the primary detector (issues log, 15 Dec). The primary rule reads only `silver/daily_series.parquet`, which has no salted column, so the official run must give the same episodes. Round 3 goes up only after that check.
+The phase-2 deep crawl ran on Mon 14 Dec night, before the official `04_detector`, from a local replay of the primary detector (issues log, 15 Dec). The primary rule reads only `silver/daily_series.parquet`, which has no salted column, so the official run must give the same episodes. Round 3 is unpacked only after that check, which a cell does by itself.
 
-`data/upload/round3_raw/` on Carles's laptop holds the 30 files of `raw/deep/` that changed (whole files, 2 of them new: Terraria and Stardew Valley), 283 MB, and `raw/MANIFEST_round3.csv` (`file,bytes,lines,sha256`). `radar.clean` on the data after phase 2, with a dummy salt: 0 problems, 326,345 deep reviews in 31 games (185,187 in 29 after round 2); the daily series, the Valve tables and the sampled reviews are unchanged.
+`data/upload/round3_raw.zip` on Carles's laptop (66.1 MB; sha256 `0e71fe58…42d83`) unpacks to `round3_raw/`: the 30 files of `raw/deep/` that changed (whole files, 2 of them new: Terraria and Stardew Valley), `raw/MANIFEST_round3.csv` (`file,bytes,lines,sha256`) and `work/deep_days_phase2.csv` (the 1,078 game-days crawled: every incident day `[S − 1, E + 1]` and the first 7 days of each of the preview's 215 episodes, by the code of `01_ingest` cell 13). 283.4 MB unpacked. `radar.clean` on the data after phase 2, with a dummy salt: 0 problems, 326,345 deep reviews in 31 games (185,187 in 29 after round 2); the daily series, the Valve tables and the sampled reviews are unchanged, so `04_detector` (its Isolation Forest reads the daily samples, not the deep ones) does not need to run again.
 
-1. **Check first** (Carles, after the official `04_detector`): the official `silver/episodes_primary.parquet` has the same episodes as the preview (`data/work/episodes_preview.parquet` on the laptop: 215 episodes). If some differ, crawl them on top (the `deep` job is resumable) and rebuild round 3.
-2. Upload the folder `round3_raw` into `MyDrive/BigData/`, so it becomes `BigData/round3_raw/raw/...`.
-3. Run `02_clean`. Its merge cell copies the 30 files over `data/raw/deep/` and checks them against `MANIFEST_round3.csv`: it must print 0 problems. Then delete `BigData/round3_raw/`. The rest of `02_clean` should end with 0 problems and 326,345 deep reviews.
-4. Then delete the laptop copy of `data/raw/` and the round folders in `data/upload/` (they hold SteamIDs).
+1. Put `round3_raw.zip` in `MyDrive/BigData/`, as it is (not inside `data/`, not unpacked).
+2. Run the official `04_detector`, then this cell at its end. It recomputes the deep days from the official episodes and unpacks the zip into `BigData/round3_raw/` only if they are exactly the crawled ones; otherwise it prints the missing and extra days and unpacks nothing (send them to Carles: the extra days are crawled on top, the `deep` job is resumable, and round 3 is rebuilt).
+
+   ```python
+   # Round 3 gate: paste at the end of 04_detector, after Run all (uses REPO, DATA, detect, pd, Path from its cells).
+   # It unpacks BigData/round3_raw.zip only if the official episodes give exactly the deep days crawled on 14 Dec.
+   import zipfile
+   ZIP = DATA.parent / "round3_raw.zip"
+   inc = detect.load_incidents(Path(REPO) / "labels" / "incidents.csv")
+   ep = pd.read_parquet(DATA / "silver" / "episodes_primary.parquet")
+   one = pd.Timedelta(days=1)
+   days = [(r.appid, d) for r in inc.itertuples() for d in pd.date_range(r.start_day - one, r.end_day + one)]
+   days += [(r.appid, d) for r in ep.itertuples() for d in pd.date_range(r.start, min(r.end, r.start + 6 * one))]
+   official = {(int(a), d.strftime("%Y-%m-%d")) for a, d in days}
+   with zipfile.ZipFile(ZIP) as z:
+       crawled = pd.read_csv(z.open("round3_raw/work/deep_days_phase2.csv"), dtype={"day": str})
+   crawled = {(int(a), d) for a, d in crawled.itertuples(index=False)}
+   missing, extra = sorted(official - crawled), sorted(crawled - official)
+   print(f"{len(ep)} episodes, {len(official)} deep days; crawled {len(crawled)}; missing {len(missing)}, extra {len(extra)}")
+   if missing or extra:
+       print("STOP, nothing unpacked. Send Carles these two lines:")
+       print("missing", missing)
+       print("extra", extra)
+   else:
+       with zipfile.ZipFile(ZIP) as z:
+           z.extractall(DATA.parent)
+       print(f"OK: unpacked into {DATA.parent / 'round3_raw'}. Now run 02_clean (merge: 0 problems; "
+             "326,345 deep reviews), then delete BigData/round3_raw/ and BigData/round3_raw.zip")
+   ```
+3. Run `02_clean`. Its merge cell copies the 30 files over `data/raw/deep/` and checks them against `MANIFEST_round3.csv`: it must print 0 problems. The rest of `02_clean` should end with 0 problems and 326,345 deep reviews. Then delete `BigData/round3_raw/` and `BigData/round3_raw.zip`.
+4. Then delete the laptop copy of `data/raw/` and `data/upload/` (they hold SteamIDs).
+
+Rehearsed on the laptop (Tue 15 Dec): rounds 1 and 2 unpacked into a scratch `BigData/data/` as on Drive, the zip next to it; the cell stopped with one preview episode removed and unpacked with all 215; `merge_rounds`: 187 files in the manifests, 0 problems; `radar.clean` with a dummy salt: 0 problems, 326,345 deep reviews in 31 games, 24,931 game-days and 8,196,226 reviews. The scratch copy was deleted.
 
 ## What is left after round 2
 
