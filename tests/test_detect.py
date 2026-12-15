@@ -4,6 +4,7 @@ Run from the repository root:  PYTHONPATH=src python -m unittest discover -s tes
 """
 import importlib.util
 import unittest
+from unittest import mock
 
 HAS_PANDAS = importlib.util.find_spec("pandas") is not None
 if HAS_PANDAS:
@@ -153,6 +154,10 @@ class IsolationForestTests(unittest.TestCase):
         f2.loc[161:, "share_under_1h"] = 0.99
         b = detect.iforest_alerts(det, f2)
         pd.testing.assert_series_equal(a.alert_iforest[:161], b.alert_iforest[:161])
+        f3 = f.assign(median_reviews=f.median_reviews.to_numpy()[::-1] * 7)   # the causal Forest never reads num_reviews
+        c, d = (detect.iforest_alerts(det, x, columns=detect.IFOREST_CAUSAL) for x in (f, f3))
+        pd.testing.assert_series_equal(c.iforest_score, d.iforest_score)
+        self.assertTrue(c.alert_iforest[150])
 
 
 @unittest.skipUnless(HAS_PANDAS, "needs pandas")
@@ -168,6 +173,16 @@ class EvaluationTests(unittest.TestCase):
             {"incident_id": "launch", "appid": 1, "start_day": d(0), "end_day": d(5), "launch": True, "topic_type": "on_topic"},
             {"incident_id": "other game", "appid": 9, "start_day": d(50), "end_day": d(52), "launch": False, "topic_type": "off_topic"},
         ])
+
+    def test_iforest_comparison(self):
+        def run(det, features, columns, seed=42, **_):              # seed 42 finds the bomb with all features only
+            return det.assign(alert_iforest=det.alert & (len(columns) == 6 if seed == 42 else seed == 1))
+        with mock.patch.object(detect, "iforest_alerts", run):
+            t = detect.iforest_comparison(self.det, None, self.inc.assign(source_type="news"), seeds=(i for i in (1, 2)))
+            with self.assertRaises(ValueError):
+                detect.iforest_comparison(self.det, None, self.inc, seeds=[])
+        self.assertEqual(t["detected (causal)"].tolist(), [1, 0])
+        self.assertEqual(t[["fewest detected over the seeds", "most detected over the seeds"]].values.tolist(), [[0, 1], [0, 1]])
 
     def test_evaluate(self):
         summary, per = detect.evaluate(self.det, self.inc)

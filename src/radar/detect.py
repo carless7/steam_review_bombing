@@ -358,10 +358,12 @@ def sensitivity(series: pd.DataFrame, incidents: pd.DataFrame, variants: dict = 
 # ---------------------------------------------------------------- Isolation Forest variant
 
 IFOREST_FEATURES = ["log_neg", "share_neg", "share_under_1h", "share_new_lang", "share_dup_neg", "log_median_reviews"]
+IFOREST_CAUSAL = IFOREST_FEATURES[:-1]      # num_reviews is measured at crawl time, after the day (D8)
 
 
 def daily_features(reviews: pd.DataFrame, window: int = 28, rare: float = 0.01, min_chars: int = 10) -> pd.DataFrame:
-    """Reviewer features per game and day from the daily samples (silver reviews), all causal.
+    """Reviewer features per game and day from the daily samples (silver reviews). They use no later day,
+    except that `num_reviews` was measured when we crawled (IFOREST_CAUSAL leaves it out).
 
     share_under_1h: reviews written with < 60 min played; share_new_lang: reviews in languages with
     < 1 % of the sample of the previous 28 days; share_dup_neg: negative reviews whose text (lowercase,
@@ -401,9 +403,11 @@ def daily_features(reviews: pd.DataFrame, window: int = 28, rare: float = 0.01, 
 
 
 def iforest_alerts(det: pd.DataFrame, features: pd.DataFrame, history: int = 90, refit_every: int = 7,
-                   min_history: int = 30, contamination: float = 0.02, seed: int = 42, min_neg: int = 20) -> pd.DataFrame:
+                   min_history: int = 30, contamination: float = 0.02, seed: int = 42, min_neg: int = 20,
+                   columns: list[str] = IFOREST_FEATURES) -> pd.DataFrame:
     """Causal Isolation Forest (session 1): refitted every 7 days on the previous 90 days of each game,
-    alert if predict == -1 and at least 20 negatives. Adds `iforest_score` and `alert_iforest`."""
+    alert if predict == -1 and at least 20 negatives. Adds `iforest_score` and `alert_iforest`.
+    `columns`: the features used (IFOREST_CAUSAL leaves out the one measured at crawl time)."""
     from sklearn.ensemble import IsolationForest
     d = det.merge(features, on=["appid", "day"], how="left").sort_values(["appid", "day"]).reset_index(drop=True)
     d["log_neg"] = np.log1p(d.negative)
@@ -413,7 +417,7 @@ def iforest_alerts(det: pd.DataFrame, features: pd.DataFrame, history: int = 90,
     # contiguous segments of days (games crawled in separate windows): the model never spans a gap
     segment = (d.groupby("appid").day.diff() != pd.Timedelta(days=1)).cumsum()
     for _, g in d.groupby(segment):
-        X = g[IFOREST_FEATURES].to_numpy(float)
+        X = g[columns].to_numpy(float)
         ok = ~np.isnan(X).any(axis=1)
         idx = g.index.to_numpy()
         for i in range(min_history, len(g), refit_every):
@@ -428,6 +432,34 @@ def iforest_alerts(det: pd.DataFrame, features: pd.DataFrame, history: int = 90,
                 d.loc[idx[block], "alert_iforest"] = model.predict(X[block]) == -1
     d["alert_iforest"] = d.alert_iforest & (d.negative >= min_neg)
     return d
+
+
+def _iforest_run(det, features, incidents, columns, seed):
+    d = iforest_alerts(det, features, seed=seed, columns=columns)
+    d["alert"] = d.alert_iforest
+    return d, *evaluate(d, incidents)
+
+
+def iforest_comparison(det: pd.DataFrame, features: pd.DataFrame, incidents: pd.DataFrame, seeds=range(10),
+                       jobs: int = 1) -> pd.DataFrame:
+    """The Forest of the sensitivity table next to the one without the crawl-time feature (plan section 4,
+    exploratory): seed 42, and the range of the recall over `seeds`. `jobs`: processes (about 3,500 fits per run)."""
+    from joblib import Parallel, delayed
+    seeds = tuple(seeds)                        # used more than once: a generator would be empty the second time
+    if not seeds:
+        raise ValueError("iforest_comparison needs at least one seed")
+    forests = {"all features": IFOREST_FEATURES, "without the crawl-time feature": IFOREST_CAUSAL}
+    keys = [(name, seed) for name in forests for seed in (42, *seeds)]
+    runs = dict(zip(keys, Parallel(n_jobs=jobs)(delayed(_iforest_run)(det, features, incidents, forests[n], s) for n, s in keys)))
+    rows = []
+    for name in forests:
+        d, summary, per = runs[name, 42]
+        causal = per[per.group == "causal"]
+        found = [runs[name, s][1]["detected (causal)"] for s in seeds]
+        rows.append({"forest": name, **summary, "causal incidents found by chance": chance_hits(d, per),
+                     **{f"detected, {s}": f"{int(g.detected.sum())} of {len(g)}" for s, g in causal.groupby("source_type")},
+                     "fewest detected over the seeds": min(found), "most detected over the seeds": max(found)})
+    return pd.DataFrame(rows)
 
 
 def surges(det: pd.DataFrame, cfg: Config = PRIMARY) -> pd.DataFrame:
@@ -526,7 +558,8 @@ def precision(checked: pd.DataFrame) -> dict:
 
     Per episode and per alert day (plan section 4): the per-day figures weight each episode by its
     `days`. The interval uses the episodes actually judged (incident + checked) as its n, so a
-    sampled far stratum widens it instead of pretending every episode was checked."""
+    sampled far stratum widens it instead of pretending every episode was checked. It is approximate:
+    it treats them as one simple random sample, although only the far stratum was sampled."""
     total = len(checked)
     inc = int((checked.stratum == "incident").sum())
     judged = inc

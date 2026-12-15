@@ -1,3 +1,9 @@
 {
- "reviews": 0
+ "reviews": 50,
+ "labelers": "matias vs oriol",
+ "about_game agreement": 0.82,
+ "about_game kappa": 0.5974955277280858,
+ "topic agreement": 0.68,
+ "topic kappa": 0.5837669094693028,
+ "second labels confirmed as independent": false
 }

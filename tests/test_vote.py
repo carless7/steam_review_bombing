@@ -73,6 +73,15 @@ class VoteTests(unittest.TestCase):
         self.assertTrue((test.created >= vote.CUTOFF).all())
         self.assertGreater(len(test), 0)
 
+    def test_edit_check(self):
+        f = vote.build_features(synthetic(), FIRST)
+        t = vote.edit_check(f).set_index("check")
+        self.assertEqual(t.loc["only reviews never edited", ["train reviews", "test reviews"]].sum(), int((f.edited == 0).sum()))
+        f["log_text_len"] = f.y                                      # a length that gives the vote away
+        u = vote.edit_check(f).set_index("check").test_auc
+        self.assertEqual(u["legal features"], 1)
+        self.assertEqual(u["without the text length"], t.test_auc["without the text length"])
+
     def test_compare_shows_the_leakage(self):
         table = vote.compare(vote.build_features(synthetic(), FIRST), n_splits=3).set_index(["features", "model"])
         self.assertAlmostEqual(table.loc[("legal", "majority baseline"), "test_auc"], 0.5)
