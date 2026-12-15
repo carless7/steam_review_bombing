@@ -1,6 +1,6 @@
 # Status: what is done and what is left
 
-Last update: Mon 14 Dec 2026, evening. Deadline: Thu 17 Dec. Decisions are in `docs/plan.md` (D1–D15), problems in `docs/issues.md`, the run order of the notebooks in the README. Tick a box and update the date when something changes. **Who does what until Thu, and the prompts for our agents: `docs/parallel.md`.**
+Last update: Tue 15 Dec 2026, early morning (track B). Deadline: Thu 17 Dec. Decisions are in `docs/plan.md` (D1–D15), problems in `docs/issues.md`, the run order of the notebooks in the README. Tick a box and update the date when something changes. **Who does what until Thu, and the prompts for our agents: `docs/parallel.md`.**
 
 Legend: [x] done · [~] in progress · [ ] to do. "Code" means written and tested offline (110 tests); "run" means executed on the real data with the team salt, with saved outputs.
 
@@ -26,7 +26,7 @@ Legend: [x] done · [~] in progress · [ ] to do. "Code" means written and teste
 **Notebooks (`notebooks/`, no outputs yet)**
 - [x] 01 ingest · 02 clean · 03 explore · 04 detector · 05 labels · 06 RAG · 07 vote · 08 privacy
 - [x] 02, 03, 04, 07 and 08 executed end to end on a temporary copy of the data with a dummy salt (code check only, not results)
-- [ ] 05 and 06 not yet run on the data (Ollama and a T4 GPU in Colab). Their smoke-test cells pass on CPU (14 Dec): 06's embedding model; 05 on stock Ollama 0.40.22 with `/v1/systemone` (`tev1:0.8b` digest `abc31fdb0bf5…`, Q8_0; `granite4:3b` digest `89962fcc7523…`, Q4_K_M; 3 made-up reviews in 18 s, no errors). If Colab pulls other digests, `labels_model_versions` records them: note it in the issues log. 05's smoke test also passes on Matias's own GPU (RTX 3080, same Ollama version and digests, no errors; 14 Dec), so 05 and 06 can run there instead of a T4
+- [x] 05 (except the bursts) and 06 ran on the official silver on Matias's own GPU (14 Dec; see the runs below). Before that, their smoke-test cells pass on CPU (14 Dec): 06's embedding model; 05 on stock Ollama 0.40.22 with `/v1/systemone` (`tev1:0.8b` digest `abc31fdb0bf5…`, Q8_0; `granite4:3b` digest `89962fcc7523…`, Q4_K_M; 3 made-up reviews in 18 s, no errors). If Colab pulls other digests, `labels_model_versions` records them: note it in the issues log. 05's smoke test also passes on Matias's own GPU (RTX 3080, same Ollama version and digests, no errors; 14 Dec), so 05 and 06 can run there instead of a T4
 - [x] 02, 03, 07 and 08 executed on a synthetic copy of round 1 only (no `deep/`, `daily_valve/`, `valve_screen/`, empty incident list): 0 problems, every cell runs (13 Dec, afternoon)
 - [x] Freeze gate: `INCIDENTS_FROZEN` in `radar/config.py` (see `labels/README.md`); `04_detector`, the detector cell of `08_privacy`, the 300 sample of `05_labels` (also needs the deep samples) and the RAG corpus of `06_rag` (deep samples) refuse to run before
 
@@ -55,20 +55,20 @@ Legend: [x] done · [~] in progress · [ ] to do. "Code" means written and teste
 **Human work**
 - [x] Incident list frozen (Mon 14 Dec, evening): 59 rows (19 news, 35 Valve, 5 both; 45 off-topic, 14 on-topic), `INCIDENTS_FROZEN = True`. HD2 anti-cheat stays `on_topic`, OW2 launch is `off_topic`, `hd2_roadmap_2026` checked (issues log, 14 Dec)
 - [ ] Deep crawl of 2025-05-27 (HD2, added to `deep_days_candidates.csv`): re-run the candidates' `deep` cell with phase 2
-- [ ] Hand labels: 300 negatives with `05_labels`, 50 of them labelled twice; commit `labels/topics_hand.csv` (ids and labels only)
-- [~] RAG test set in `labels/rag_questions.csv`: the 10 unanswerable questions are written (14 Dec, `u01`–`u10`, before any index exists); the 30 answerable ones (each with its source review) come from the official silver, still **before** the index is queried
+- [~] Hand labels: the 300 negatives and the 30 dev reviews are labelled (Matias, 14 Dec). Missing: Oriol's 50 second labels (`data/labels_work/sheet_oriol.csv` on Drive); then run the agreement cell of `05_labels` and commit `labels/topics_hand.csv` (ids and labels only)
+- [x] RAG test set in `labels/rag_questions.csv`: 10 unanswerable (`u01`–`u10`) and 30 answerable questions (each with its source review), committed before the index was queried (14 Dec)
 - [ ] Precision check by hand of the detector episodes (verdict, cause, on/off-topic for episodes outside incidents); commit `labels/precision_check.csv`
 
 **Runs on the real data (Colab, in the README order)**
 - [ ] `03_explore`
 - [ ] `04_detector`: evaluation on the frozen list (overall and by source: news / Valve), sensitivity table with the Isolation Forest
-- [ ] `05_labels` (T4): decision model on the 300 and on the burst negatives; topic F1 vs keywords; on/off-topic agreement and κ
-- [ ] `06_rag` (T4): index, hit@5 for dense / BM25 / hybrid, refusals
+- [~] `05_labels`: decision model on the 300, topic F1 vs keywords and thresholds done (14 Dec). Missing: κ between labelers (Oriol's labels) and on/off-topic of the bursts (needs `silver/episodes_primary.parquet` and `labels/precision_check.csv` from `04_detector`)
+- [x] `06_rag`: index, hit@5 for dense / BM25 / hybrid, refusals (14 Dec; target not met, hybrid hit@5 0.23)
 - [ ] `07_vote`: AUC legal vs leaky on the time split
 - [ ] `08_privacy`: DP counts, information loss, k-anonymous table; topic counts with ε = 0.2 once `05_labels` has run
 
 **Deliverable and talk**
-- [~] `deliverable2.ipynb` section 8 drafted (14 Dec): 8.1 written from the code; 8.2 has one cell per saved result (it prints "not run yet" until the run), the text of each result is still to write; 8.3 summarises `docs/issues.md` up to 14 Dec (add later issues); 8.4 after the results
+- [~] `deliverable2.ipynb` section 8 drafted (14 Dec): 8.1 written from the code; 8.2 has one cell per saved result (it prints "not run yet" until the run), the text of 8.2.3 and 8.2.4 is written (15 Dec), the rest is still to write; 8.3 summarises `docs/issues.md` up to 15 Dec (add later issues); 8.4 after the results
 - [ ] Update the "Use of generative AI" note at the top of `deliverable2.ipynb`
 - [ ] After the runs: `python -m radar.publish`, then commit `results/`, `release/` and `labels/` (README §6)
 - [ ] Every number in the text and the slides checked against a saved output

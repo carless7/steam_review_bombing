@@ -37,7 +37,7 @@ Steam's store-wide events (seasonal sales, Steam Awards nominations): `event, st
 
 ## `rag_questions.csv` (track B, plan section 6)
 
-`qid, question, source_review_id, answerable`: 30 answerable questions, each written from one review (its `review_id`), and 10 the corpus cannot answer (`source_review_id` empty, `answerable` false). Written before the index is queried.
+`qid, question, source_review_id, answerable`: 30 answerable questions, each drafted by a local model from one review (its `review_id`) and chosen or reworded by one of us, and 10 the corpus cannot answer (`source_review_id` empty, `answerable` false). Written before the index is queried.
 
 ## `precision_check.csv` (track A, plan D6)
 

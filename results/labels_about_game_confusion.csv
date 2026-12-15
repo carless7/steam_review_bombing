@@ -1,0 +1,5 @@
+method,hand label,model yes,model no
+decision model,yes,199,12
+decision model,no,64,25
+chat LLM,yes,155,56
+chat LLM,no,25,64

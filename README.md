@@ -120,7 +120,7 @@ params = {"appid": appid, "cursor": cursor, "num_per_page": 100,
 - The notebooks run in **Google Colab** with Google Drive mounted. Data lives in `MyDrive/BigData/data/` (`raw/`, `bronze/`, later `silver/`). The proposal's raw sample (50 pages per game, 1 Dec 2026) is already there and can be reused.
 - The Drive folder is shared only with the three of us, never "anyone with the link".
 - To use code from this repo in Colab: `!git clone` the repo (or pull it) and add `src/` to `sys.path`.
-- LLMs in Colab: use a T4 GPU runtime and run Ollama inside the VM, exactly as session 2 does (`resources/s2`, Part 0: backend `colab_ollama`, chat model `granite4:3b`, light fallback `granite4:1b`, OpenAI-compatible client at `http://localhost:11434/v1`). Decision models as in session 2 Part 5 (System One API, `tev1:0.8b` on Ollama). Pin model versions and use temperature 0.
+- LLMs in Colab: use a T4 GPU runtime and run Ollama inside the VM, exactly as session 2 does (`resources/s2`, Part 0: backend `colab_ollama`, chat model `granite4:3b`, light fallback `granite4:1b`, OpenAI-compatible client at `http://localhost:11434/v1`). Decision models as in session 2 Part 5 (System One API, `tev1:4b-q8_0` on Ollama; `tev1:0.8b` is a comparison row). Pin model versions and use temperature 0.
 - Embeddings: a multilingual sentence-transformers model, computed once and stored.
 - `requirements.txt` lists the Python packages.
 - Outside Colab, run from the repository root with `src` on the path (PowerShell: `$env:PYTHONPATH = "src"`; bash: `export PYTHONPATH=src`):
@@ -130,7 +130,7 @@ params = {"appid": appid, "cursor": cursor, "num_per_page": 100,
 - **Run order in Colab** (each notebook reads what the previous ones saved in Drive):
   1. `01_ingest` (crawl; resumable) → `02_clean` (bronze and silver; the three of us must see the same salt fingerprint) → `03_explore`.
   2. After `labels/incidents.csv` is frozen: `04_detector` → the "deep samples" cells of `01_ingest` → `02_clean` again (adds `silver/deep_reviews`).
-  3. `05_labels` and `06_rag` on a **T4 GPU** runtime (Ollama in the VM) → `07_vote` → `08_privacy` (topic counts need `05_labels`).
+  3. `05_labels` and `06_rag` on a **T4 GPU** runtime (Ollama in the VM; we ran them on our own GPU instead) → `07_vote` → `08_privacy` (topic counts need `05_labels`).
   4. `deliverable2.ipynb` reads the saved outputs.
   5. **Publish into the repo:** `python -m radar.publish` (in Colab: `!cd /content/steam_review_bombing && PYTHONPATH=src python -m radar.publish`, or locally with `$RADAR_DATA` pointing at a copy of the Drive folder), then commit `results/`, `release/` and `labels/`. It copies only the metric tables, the privacy release and the ID-only label files, and refuses to write anything with a SteamID, text or author column, a `review_id` outside `labels/`, or exact counts in `release/` (the test suite runs the same check on what is committed). `results.load` reads the repo's `results/` when the data folder is absent, so a clone has every result without a rerun. Raw, bronze and silver never go into git.
 

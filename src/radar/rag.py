@@ -315,6 +315,8 @@ def refusal_rate(answers: pd.DataFrame) -> dict:
     un, an = answers[~answers.answerable], answers[answers.answerable]
     return {"unanswerable": len(un), "refused when unanswerable": float(un.refused.mean()) if len(un) else np.nan,
             "answerable": len(an), "refused when answerable": float(an.refused.mean()) if len(an) else np.nan,
+            "answerable with the source review retrieved": int(an.source_retrieved.sum()),
+            "refused with the source review retrieved": int((an.refused & an.source_retrieved).sum()),
             "answers citing a review not retrieved": int((~answers.grounded).sum())}
 
 
