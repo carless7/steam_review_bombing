@@ -1,0 +1,16 @@
+,value
+rule,robust_z
+threshold,3.5
+window,28
+min_days,21
+mad_floor,0.1
+iqr_k,1.5
+share_mad_floor,0.02
+min_neg,20
+weekday,True
+storewide,True
+storewide_z,3.5
+storewide_frac,0.5
+storewide_min_controls,2
+cold_share,0.5
+cold_min_n,200

@@ -41,3 +41,13 @@ rag_hit_at_k,rag_hit_at_k.csv,2026-12-15T07:19:48+00:00,faa7ecc
 rag_dense_ranks,rag_dense_ranks.csv,2026-12-15T07:19:48+00:00,faa7ecc
 rag_exploratory_hits,rag_exploratory_hits.csv,2026-12-15T07:29:01+00:00,faa7ecc
 rag_exploratory_summary,rag_exploratory_summary.json,2026-12-15T07:40:18+00:00,faa7ecc
+detection_config,detection_config.csv,2026-12-15T07:50:04+00:00,8f5d8ab
+detection_episodes_by_game,detection_episodes_by_game.csv,2026-12-15T07:50:09+00:00,8f5d8ab
+detection_summary,detection_summary.json,2026-12-15T07:50:10+00:00,8f5d8ab
+detection_per_incident,detection_per_incident.csv,2026-12-15T07:50:10+00:00,8f5d8ab
+detection_recall_by_source,detection_recall_by_source.csv,2026-12-15T07:50:10+00:00,8f5d8ab
+detection_recall_by_game,detection_recall_by_game.csv,2026-12-15T07:50:10+00:00,8f5d8ab
+detection_recall_mean_over_games,detection_recall_mean_over_games.json,2026-12-15T07:50:10+00:00,8f5d8ab
+detection_sensitivity,detection_sensitivity.csv,2026-12-15T07:57:05+00:00,8f5d8ab
+detection_storewide_days,detection_storewide_days.csv,2026-12-15T07:57:05+00:00,8f5d8ab
+labels_model_versions,labels_model_versions.csv,2026-12-15T07:58:45+00:00,8f5d8ab

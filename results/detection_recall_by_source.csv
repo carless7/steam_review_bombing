@@ -1,0 +1,9 @@
+group,source_type,topic_type,incidents,detected,recall,median_delay_days
+causal,both,off_topic,3,2,0.6666666666666666,0.0
+causal,news,off_topic,6,6,1.0,0.0
+causal,news,on_topic,11,11,1.0,0.0
+causal,valve,off_topic,32,16,0.5,0.0
+cold start,both,on_topic,2,1,0.5,0.0
+cold start,news,off_topic,1,1,1.0,0.0
+cold start,news,on_topic,1,0,0.0,
+cold start,valve,off_topic,3,0,0.0,
