@@ -6,11 +6,15 @@
  ],
  "tpr": 0.2808988764044944,
  "fpr": 0.05687203791469194,
- "bursts": 61,
- "agreement": 0.6065573770491803,
- "agreement of always answering the commonest type": 0.7704918032786885,
- "kappa": 0.30550284629981017,
+ "bursts": 191,
+ "agreement": 0.7958115183246073,
+ "agreement of always answering the commonest type": 0.7277486910994765,
+ "kappa": 0.4409756097560976,
  "by source": {
+  "episode": {
+   "bursts": 130,
+   "agreement": 0.8846153846153846
+  },
   "incident (both)": {
    "bursts": 5,
    "agreement": 1.0
@@ -29,14 +33,15 @@
   }
  },
  "truth -> predicted": {
-  "off_topic -> off_topic": 23,
-  "off_topic -> on_topic": 24,
-  "on_topic -> on_topic": 14
+  "off_topic -> off_topic": 26,
+  "off_topic -> on_topic": 26,
+  "on_topic -> off_topic": 13,
+  "on_topic -> on_topic": 126
  },
  "bursts without classified negatives": 0,
  "agreement 95% range (cut only)": [
-  0.525,
-  0.623
+  0.733,
+  0.801
  ],
  "news bursts": 24,
  "agreement, news bursts": 1.0,
@@ -56,6 +61,12 @@
    "undecided": 6,
    "decided": 31,
    "decided and right": 10
+  },
+  "episodes": {
+   "bursts": 130,
+   "undecided": 53,
+   "decided": 77,
+   "decided and right": 72
   }
  }
 }
