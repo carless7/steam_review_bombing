@@ -80,6 +80,11 @@ Tracks (proposed, swap if you prefer): **A Carles** (data and detector), **B Mat
 - If there are more than 150 episodes: all episodes within ±30 days of an incident + 100 random others (seed 42), with a 95 % Wilson interval.
 - The detector is run on the full series **only after** the incident list is frozen. A change after the first run is logged in `issues.md`, and both results are reported.
 
+**Any abnormal surge, and what it is** (15 Dec, **after** the official results and after a trial count of step 1 that found 51 of the 52 causal incidents; exploratory, the official detector and its recall do not change). Two steps:
+1. *Surge:* a day with `z_tot > 3.5` (the statistic already computed on `log1p(n)`, same threshold as the primary) and `n_t ≥ 20`, or a day with an official alert. No store-wide discount here: step 2 names those days. It is evaluated like the primary, next to the incidents that alerts placed at random would find (for each incident, the share of 3-day windows of that game with an alert).
+2. *Kind of each episode*, first rule that fits: (a) it has an official alert, so it is a **negative wave**, and the burst reading that overlaps it (primary model, corrected share with its 95 % interval, section 5) says **review bomb** if the interval is above 50 %, **about the game** if it is below, **undecided** otherwise or without a reading; (b) it touches a window of `labels/steam_events.csv`, ±1 day: **Steam event**; (c) the rest: **unconfirmed surge** (an update, a launch, a positive campaign: we cannot tell). Only (a) with the interval above 50 % is called a review bomb.
+The kinds are compared with the type of the incidents known from the news; the Valve-only ones are shown apart. Positive bombs cannot be confirmed: the deep samples hold only negative reviews.
+
 ## 5. Topic labels and on/off-topic
 
 **Scheme** (`docs/plan.md` is the labelling guide):

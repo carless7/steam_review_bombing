@@ -1,0 +1,25 @@
+{
+ "incidents": 59,
+ "no data": 0,
+ "causal incidents": 52,
+ "detected (causal)": 51,
+ "recall (causal)": 0.9807692307692307,
+ "recall (causal) 95% CI": [
+  0.899,
+  0.997
+ ],
+ "median delay, days": 0.0,
+ "cold-start incidents": 7,
+ "detected (cold start)": 2,
+ "alert days": 1900,
+ "episodes": 497,
+ "games (causal)": 28,
+ "recall, mean over games": 0.9642857142857143,
+ "recall, mean over games 95% CI": [
+  0.893,
+  1.0
+ ],
+ "largest game's share of causal incidents": 0.17307692307692307,
+ "causal incidents found by chance": 7.310823567517419,
+ "same, official detector": 3.710886505107612
+}

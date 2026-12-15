@@ -430,6 +430,45 @@ def iforest_alerts(det: pd.DataFrame, features: pd.DataFrame, history: int = 90,
     return d
 
 
+def surges(det: pd.DataFrame, cfg: Config = PRIMARY) -> pd.DataFrame:
+    """Exploratory (plan section 4): `alert` = any abnormal surge of reviews, negative or not, or an official
+    alert. The official flag is kept in `negative_wave`."""
+    out = det.copy()
+    out["negative_wave"] = out.alert.astype(bool)
+    out["alert"] = out.negative_wave | ((out.z_tot > cfg.threshold) & (out.n >= cfg.min_neg))
+    return out
+
+
+def chance_hits(det: pd.DataFrame, per_incident: pd.DataFrame) -> float:
+    """Causal incidents that alerts placed at random would find: for each one, the share of the 3-day windows
+    of its game that hold an alert. A detector that alerts more finds more by luck."""
+    share = {a: g.sort_values("day").alert.astype(float).rolling(3).max().mean() for a, g in det.groupby("appid")}
+    return float(per_incident[per_incident.group == "causal"].appid.map(share).sum())
+
+
+BOMB, ABOUT_GAME, UNDECIDED = "negative wave: review bomb", "negative wave: about the game", "negative wave: undecided"
+STEAM_EVENT, UNCONFIRMED = "Steam event", "unconfirmed surge"
+
+
+def surge_kinds(det: pd.DataFrame, readings: pd.DataFrame, events: list[dict]) -> pd.DataFrame:
+    """What each surge episode is (plan section 4). `det` = surges(...); `readings` = appid, start, end, reviews,
+    low, high (95 % interval of the off-topic share of each burst). Only a negative wave whose interval is above
+    one half is a review bomb."""
+    eps, one = episodes(det), pd.Timedelta(days=1)
+    waves = det[det.negative_wave]
+    kinds = []
+    for e in eps.itertuples():
+        if ((waves.appid == e.appid) & waves.day.between(e.start, e.end)).any():
+            r = readings[(readings.appid == e.appid) & (readings.start <= e.end) & (readings.end >= e.start)]
+            r = r.sort_values("reviews").iloc[-1] if len(r) else None
+            kinds.append(UNDECIDED if r is None else BOMB if r.low > 0.5 else ABOUT_GAME if r.high < 0.5 else UNDECIDED)
+        elif any(pd.Timestamp(v["start"]) - one <= e.end and e.start <= pd.Timestamp(v["end"]) + one for v in events):
+            kinds.append(STEAM_EVENT)
+        else:
+            kinds.append(UNCONFIRMED)
+    return eps.assign(kind=kinds)
+
+
 def share_at_start(alerts: pd.DataFrame, per_incident: pd.DataFrame) -> pd.DataFrame:
     """Causal incidents, detected or not: did the negative share stay at or below its baseline median on both
     S and S+1? The primary rule cannot alert on such a day, whatever the volume (explains misses; tunes nothing)."""
