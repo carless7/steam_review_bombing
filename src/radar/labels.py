@@ -111,7 +111,7 @@ def sample_for_labels(reviews: pd.DataFrame, incidents: pd.DataFrame, n_incident
 
     150 from incident windows [S-1, E+1] (daily samples plus, if given, the deep samples of those days)
     and 150 at random from the other negatives of the daily samples (natural language mix), seed 42;
-    `double` marks the 50 labelled independently by two of us."""
+    `double` marks the 50 chosen for a second set of labels (independence not verified, #39)."""
     neg = negatives(reviews)
     neg = neg[neg.review_clean.notna()].drop_duplicates("review_id")
     pool = neg if deep is None else pd.concat([neg, negatives(deep)], ignore_index=True)

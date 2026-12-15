@@ -557,7 +557,8 @@ def precision(checked: pd.DataFrame) -> dict:
 
     Per episode and per alert day (plan section 4): the per-day figures weight each episode by its
     `days`. The interval uses the episodes actually judged (incident + checked) as its n, so a
-    sampled far stratum widens it instead of pretending every episode was checked."""
+    sampled far stratum widens it instead of pretending every episode was checked. It is approximate:
+    it treats them as one simple random sample, although only the far stratum was sampled."""
     total = len(checked)
     inc = int((checked.stratum == "incident").sum())
     judged = inc

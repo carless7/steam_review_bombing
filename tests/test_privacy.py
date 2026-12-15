@@ -64,9 +64,9 @@ class DPTests(unittest.TestCase):
         pub = privacy.public_counts(privacy.dp_daily_counts(series(HD2)))
         self.assertEqual(list(pub.columns), ["appid", "game", "day", "n_dp", "negative_dp"])
 
-    def test_budget_adds_up_to_one(self):
+    def test_budget_covers_only_the_daily_counts(self):
         b = privacy.budget_table(series(HD2, days=60))
-        self.assertTrue(np.allclose(b["ε total"], 1.0))
+        self.assertTrue(np.allclose(b["ε daily counts"], 0.8))
         self.assertEqual(b.days.sum(), 60)
 
     def test_information_loss(self):

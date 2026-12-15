@@ -39,9 +39,9 @@ Steam shows a review score label per game, and it drives sales. A **review bomb*
 | Cities: Skylines II | 949230 | on-topic collapse (performance, 2023) |
 | Cyberpunk 2077 | 1091500 | bad launch, then recovery |
 | No Man's Sky | 275850 | redemption arc |
-| Baldur's Gate 3 | 1086940 | positive control (no incident) |
+| Baldur's Gate 3 | 1086940 | planned as the control without incidents; it has a documented off-topic wave (Dec 2024) |
 
-The detection goal needs **≥ 10 documented incidents** and six games do not reach that, so 25 more games are followed only around their incidents, and two of them (Terraria and Stardew Valley) as store-wide controls (D3, D13). The incident list has 59 rows.
+The detection goal needs **≥ 10 documented incidents** over different games. The six have 13 incidents, 9 of them with enough history to judge. So 23 more games are followed only around their incidents, and two others (Terraria and Stardew Valley) as store-wide controls (D3, D13). The incident list has 59 rows.
 
 **Goals and metrics** (§1.3 and §6.4 of the proposal, fixed before implementation):
 
@@ -65,7 +65,7 @@ If a goal is not met, report it honestly in 8.2 and explain in 8.3. Never adjust
 - **Vote model:** target `voted_up`, features known at review time only, time-based split, majority baseline, logistic regression, gradient boosting, leakage experiment.
 - **Privacy release:** author fields in bands, k ≥ 5, drop rare languages from public tables, Laplace noise on daily counts, measure information loss.
 
-**Architecture** (§6.1): raw (JSON pages as received, never modified) → bronze (Parquet by appid and month, SteamID hashed, schema check) → silver (typed, dedup, daily series, topic labels, embeddings) → products. pandas for one game, DuckDB across games. LLMs run locally (Ollama), so the models send no review text to a third party.
+**Architecture** (§6.1): raw (JSON pages as received, never modified) → bronze (Parquet by appid and month, SteamID hashed, schema check) → silver (typed, dedup, daily series, topic labels, embeddings) → products. pandas for one game, DuckDB across games. LLMs run locally (Ollama), so the models of the pipeline send no review text to a third party; two review passes of the labels and question drafts did use cloud assistants (8.1.6).
 
 **Cut to fit the time** (§6.6): Kaggle dump only as a backup; Valve's filter on/off compared only around known incidents; the players-online collector was cut (D11); the LLM reads negatives of flagged days plus a random sample, not every review; no incident agent.
 
@@ -82,7 +82,7 @@ If a goal is not met, report it honestly in 8.2 and explain in 8.3. Never adjust
 - Never download profile names or avatars.
 - Strip URLs, @mentions, e-mails and profile links from review text before embeddings or RAG answers.
 - Hand-label files committed to git hold `review_id` + labels only, no review text and no author fields.
-- ε budget: 0.5 daily counts + 0.3 daily negatives = **0.8 per account and game** (sensitivity 1: one review per account per game, disjoint days). The topic counts use ε = 0.2 for the counting step only: their days and their sample of up to 500 negatives per burst come from the exact data, so they do not add up to a guarantee of 1 (8.2.6).
+- ε budget: 0.5 daily counts + 0.3 daily negatives = **0.8 per account and game**, for a fixed list of games and days (sensitivity 1: one review per account per game, disjoint days). The topic counts use ε = 0.2 for the counting step only: their days and their sample of up to 500 negatives per burst come from the exact data, so they do not add up to a guarantee of 1 (8.2.6).
 - Exact author fields are a fingerprint: language + num_reviews + exact playtime_forever make 97.3 % of authors unique; bands make 0.2 %.
 
 ## 5. Data access: what we already learned (§5.2 of the proposal)
@@ -106,7 +106,7 @@ params = {"appid": appid, "cursor": cursor, "num_per_page": 100,
 - The Steamworks page for this API says parameters can also go in `input_json` and that it has **date filters**. Check the docs: crawling only windows around incidents (plus control windows) could replace the full history for the big games and save many hours.
 - Volume: the six games total about **4.06 M reviews** (HD2 1.20 M, CP77 1.02 M, BG3 0.88 M, OW2 0.43 M, NMS 0.43 M, CS2 0.10 M). That is about 40,600 calls, more than 11 hours at 1 call/s, and about 3–4 GB of raw JSON. Colab disconnects, so the crawler must resume, and it may be better to run it outside Colab or across several sessions.
 - Fields per review: `recommendationid`, `language`, `review`, `timestamp_created`, `timestamp_updated`, `voted_up`, `votes_up`, `votes_funny`, `weighted_vote_score`, `comment_count`, `steam_purchase`, `received_for_free`, `written_during_early_access`, and `author.{steamid, num_reviews, playtime_forever, playtime_last_two_weeks, playtime_at_review, last_played}`.
-- **Totals:** `query_summary` (`total_reviews`, `total_positive`, `total_negative`, `review_score_desc`) with `filter_offtopic_activity` 0 vs 1. The two totals are fetched seconds apart, so new reviews make small differences (HD2 +10) that are noise. Compare **review IDs** around incidents, not totals.
+- **Totals:** `query_summary` (`total_reviews`, `total_positive`, `total_negative`, `review_score_desc`) with `filter_offtopic_activity` 0 vs 1. The two totals are fetched seconds apart, so new reviews make small differences (HD2 +10) that are noise. The proposal advised comparing review IDs; we compare the removed counts per day instead (D2).
 - **Players online:** `https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid=…` returns one number, with no history. Not collected (D11).
 - **Metadata:** `https://store.steampowered.com/api/appdetails?appids=…&cc=es&l=english`.
 

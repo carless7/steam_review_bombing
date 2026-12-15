@@ -76,7 +76,8 @@ def by_type(profiles: pd.DataFrame) -> pd.DataFrame:
 
 
 def audience(during: pd.DataFrame) -> dict:
-    """Authors with a sampled negative in off-topic incidents of two or more games (a lower bound)."""
+    """Authors with a sampled negative in off-topic incidents of two or more games, over every off-topic incident
+    (also those with too few reviews for a profile). The count is a lower bound; the share is of the sampled authors."""
     games = during[during.topic_type == "off_topic"].groupby("author_pid").appid.nunique()
     return {"authors with a negative in an off-topic incident": len(games),
             "in two or more games": int((games >= 2).sum()),
