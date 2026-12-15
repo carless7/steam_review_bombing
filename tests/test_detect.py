@@ -153,6 +153,10 @@ class IsolationForestTests(unittest.TestCase):
         f2.loc[161:, "share_under_1h"] = 0.99
         b = detect.iforest_alerts(det, f2)
         pd.testing.assert_series_equal(a.alert_iforest[:161], b.alert_iforest[:161])
+        f3 = f.assign(median_reviews=f.median_reviews.to_numpy()[::-1] * 7)   # the causal Forest never reads num_reviews
+        c, d = (detect.iforest_alerts(det, x, columns=detect.IFOREST_CAUSAL) for x in (f, f3))
+        pd.testing.assert_series_equal(c.iforest_score, d.iforest_score)
+        self.assertTrue(c.alert_iforest[150])
 
 
 @unittest.skipUnless(HAS_PANDAS, "needs pandas")

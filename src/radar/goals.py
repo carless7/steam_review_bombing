@@ -39,7 +39,8 @@ def goals(load=_load) -> pd.DataFrame:
     add("On/off-topic", "Cohen's kappa", "reported", "onoff_agreement", lambda r: r["kappa"])
     add("Complaint topics", "macro-F1 minus keywords", "clearly > 0", "labels_topic_metrics",
         lambda t: f1("decision model")(t) - f1("keywords")(t), lambda v: v > .1)
-    add("Complaint topics", "kappa between labelers (topic)", "reported", "labels_agreement", lambda r: r.get("topic kappa"))
+    add("Complaint topics", "kappa between labelers (topic)", "reported", "labels_agreement",
+        lambda r: r.get("topic kappa") if r.get("second labels confirmed as independent") else None)   # 8.2.3
     add("Review Q&A", "hit@5, hybrid", ">= 0.8", "rag_hit_at_k",
         lambda t: t[(t.method == "hybrid") & (t.k == 5)]["hit@k"].iloc[0], lambda v: v >= .8)
     add("Vote model", "test AUC, legal features", "> 0.5 (baseline)", "vote_comparison", auc("legal"), lambda v: v > .5)
