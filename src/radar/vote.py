@@ -1,9 +1,10 @@
-"""Vote model (docs/plan.md, section 7, decision D8): predict `voted_up` from what is known when the
-review is written, and measure how much leaky features (measured at crawl time) inflate the score.
+"""Vote model (docs/plan.md, section 7, decision D8): predict `voted_up` from what we planned as known
+when the review is written (edited reviews carry the length of their current text: `edit_check`), and measure how much leaky features (measured at crawl time) inflate the score.
 
 - Data: silver sample reviews of the six core games.
 - Time-based split: train = created before 1 Dec 2025, test = from 1 Dec 2025. Model choice with
-  TimeSeriesSplit(5) on train only (rows sorted by creation time); the test set is used once.
+  TimeSeriesSplit(5) on train only (rows sorted by creation time); the official comparison uses the test set
+  once; the exploratory `edit_check` uses the same test period again.
 - Models: majority baseline, logistic regression (one-hot + scaler in a Pipeline), gradient boosting.
 - Metric: ROC-AUC. Feature sets: legal, legal + num_reviews (the borderline feature of D8), legal + leaky.
 """

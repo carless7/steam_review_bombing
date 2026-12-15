@@ -134,7 +134,7 @@ Off-topic and on-topic incidents that the news document are compared by medians 
 ## 7. Vote model
 
 - Data: daily samples of the six core games. Target `voted_up`.
-- Time-based split: train = created before 1 Dec 2025, test = from 1 Dec 2025. Model choice with `TimeSeriesSplit(5)` on train; the test set is used once.
+- Time-based split: train = created before 1 Dec 2025, test = from 1 Dec 2025. Model choice with `TimeSeriesSplit(5)` on train; the official comparison uses the test set once (the exploratory check of edited reviews below uses it again).
 - **Legal features** (known when the review is written): `log1p(playtime_at_review)`, `steam_purchase`, `received_for_free`, `written_during_early_access`, language (top 15 + other), game, `log1p(review length)`, weekday, days since the game's first review.
 - **Leaky features** (D8): `playtime_forever`, `playtime_last_two_weeks`, days from review to `last_played`, `num_reviews`, `votes_up`, `votes_funny`, `weighted_vote_score`, `comment_count`, edited (`timestamp_updated > timestamp_created`), `refunded`.
 - Models: majority baseline (`DummyClassifier`), logistic regression in a `Pipeline`, `HistGradientBoostingClassifier`. Metric: ROC-AUC on the test set, legal vs legal + leaky.

@@ -62,7 +62,7 @@ If a goal is not met, report it honestly in 8.2 and explain in 8.3. Never adjust
 - **Topic labels:** an LLM / decision model with typed outputs: *about the game?* (yes/no) and *topic* (choice), with probabilities. Auto-accept above a threshold; the rest goes to manual labelling. Fixed model version, temperature 0.
 - **On/off-topic:** aggregate the topic labels over the reviews of each flagged day.
 - **Review Q&A:** embeddings + ChromaDB, hybrid with BM25, grounded answers with citations, hit@k on 30 questions.
-- **Vote model:** target `voted_up`, features known at review time only, time-based split, majority baseline, logistic regression, gradient boosting, leakage experiment.
+- **Vote model:** target `voted_up`, features planned as known at review time (edited reviews carry the length of their current text), time-based split, majority baseline, logistic regression, gradient boosting, leakage experiment.
 - **Privacy release:** author fields in bands, k ≥ 5, drop rare languages from public tables, Laplace noise on daily counts, measure information loss.
 
 **Architecture** (§6.1): raw (JSON pages as received, never modified) → bronze (Parquet by appid and month, SteamID hashed, schema check) → silver (typed, dedup, daily series, topic labels, embeddings) → products. pandas for one game, DuckDB across games. LLMs run locally (Ollama), so the models of the pipeline send no review text to a third party; two review passes of the labels and question drafts did use cloud assistants (8.1.6).
