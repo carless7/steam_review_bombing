@@ -303,13 +303,13 @@ class GameRetriever(Retriever):
 
     def reranked(self, question: str, k: int = 10) -> list[str]:
         ids = self.candidates(question)
-        s = self.reranker.score(question, self.corpus.loc[ids, "text"].tolist())
+        s = np.asarray(self.reranker.score(question, self.corpus.loc[ids, "text"].tolist()))
         return [ids[i] for i in np.argsort(-s, kind="stable")[:k]]
 
 
 def fresh_questions(corpus: pd.DataFrame, chat, exclude, n: int = 200, seed: int = 7, log=print) -> pd.DataFrame:
     """New questions for the exploratory experiment, drafted like the test ones but used as drafted (nobody
-    reads them) and with the game's name given to the drafter, because 26 of the 30 test questions name it.
+    reads them) and with the game's name given to the drafter, because 23 of the 30 test questions name it.
     Never from the reviews in `exclude` or from a text that appears twice. Even rows: dev; odd rows: holdout."""
     c = corpus[~corpus.review_id.isin(set(exclude)) & ~corpus.text.duplicated(keep=False)]
     cand = question_candidates(c, n=n, seed=seed)

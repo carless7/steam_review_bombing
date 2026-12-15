@@ -114,7 +114,7 @@ Tracks (proposed, swap if you prefer): **A Carles** (data and detector), **B Mat
 - Changes: search only the game the question names (fixed aliases, read from the question, never from the source review; no game or two games: search all); embeddings `BAAI/bge-m3`, which read whole chunks; the reranker `BAAI/bge-reranker-v2-m3` over the top 100 of each search. Corpus, chunks and BM25 stay the same.
 - Method choice: 200 new questions drafted by `granite4:3b` from other reviews (seed 7, never the 60 candidate reviews, nobody reads or edits them, the drafter is told the game's name), half dev and half holdout. Among five variants (notebook 06), the best hit@5 on dev wins, a tie goes to the simpler. The chosen one runs once on the holdout and once on the 30 + 10 test questions, next to the pre-registered hybrid.
 - Limits: we had read the 30 test questions and their ranks when we chose the changes, so the holdout is the cleaner check; its questions are raw drafts, so its level is not comparable with the 30.
-- Second metric, indicative: the share of the 30 with at least one of the five reviews judged to answer the question, by the local `nimble:9b-q4_K_M`, with its yes-rate on the source review and on a random review of the same game (dev) as a check of the judge. It does not replace hit@5.
+- Second metric, indicative: the share of the 30 with at least one of the five reviews judged to answer the question, by the local `nimble:9b-q4_K_M`, with its yes-rate on the source review, on a random review of the same game and on the other reviews of the top five (dev) as a check of the judge. One wrong yes in five is enough to count, so the figure is an upper bound. It does not replace hit@5.
 
 ## 7. Vote model
 
