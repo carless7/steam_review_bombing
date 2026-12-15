@@ -4,7 +4,7 @@ Last update: Tue 15 Dec 2026, night (topic counts, second labels, slides, sectio
 
 **What is left is in the GitHub issues, with priorities: start at [#44](https://github.com/carless7/steam_review_bombing/issues/44).** This file records what was done. `python -m radar.goals` shows the state of each goal.
 
-Legend: [x] done · [~] in progress · [ ] to do. "Code" means written and tested offline (129 tests); "run" means executed on the real data with the team salt, with saved outputs.
+Legend: [x] done · [~] in progress · [ ] to do. "Code" means written and tested offline (130 tests); "run" means executed on the real data with the team salt, with saved outputs.
 
 ## 1. Done
 

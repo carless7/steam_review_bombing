@@ -1,0 +1,4 @@
+check,train reviews,test reviews,test_auc
+legal features,709003,196546,0.8032088216083917
+without the text length,709003,196546,0.7383551906505517
+only reviews never edited,592677,178775,0.7960979258769122
