@@ -5,6 +5,7 @@ matplotlib
 # deliverable 2
 duckdb
 scikit-learn
+scipy
 plotly
 sentence-transformers
 chromadb
