@@ -3,5 +3,7 @@
  "refused when unanswerable": 0.8,
  "answerable": 30,
  "refused when answerable": 0.26666666666666666,
+ "answerable with the source review retrieved": 7,
+ "refused with the source review retrieved": 0,
  "answers citing a review not retrieved": 1
 }
