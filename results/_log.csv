@@ -80,3 +80,9 @@ surge_summary,surge_summary.json,2026-12-15T17:11:37+00:00,76df949
 surge_kinds,surge_kinds.csv,2026-12-15T17:11:38+00:00,76df949
 surge_kinds_vs_incidents,surge_kinds_vs_incidents.csv,2026-12-15T17:11:38+00:00,76df949
 detection_precision,detection_precision.json,2026-12-15T18:36:19+00:00,894e047
+onoff_agreement,onoff_agreement.json,2026-12-15T18:43:49+00:00,3e32154
+onoff_bursts,onoff_bursts.csv,2026-12-15T18:43:49+00:00,3e32154
+onoff_agreement_chat,onoff_agreement_chat.json,2026-12-15T18:43:49+00:00,3e32154
+onoff_bursts_chat,onoff_bursts_chat.csv,2026-12-15T18:43:49+00:00,3e32154
+onoff_agreement_corrected,onoff_agreement_corrected.json,2026-12-15T18:43:49+00:00,3e32154
+onoff_agreement_corrected_chat,onoff_agreement_corrected_chat.json,2026-12-15T18:43:49+00:00,3e32154

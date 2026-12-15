@@ -1,9 +1,13 @@
 {
- "bursts": 61,
- "agreement": 0.26229508196721313,
- "agreement of always answering the commonest type": 0.7704918032786885,
- "kappa": 0.019992859692966825,
+ "bursts": 191,
+ "agreement": 0.7382198952879581,
+ "agreement of always answering the commonest type": 0.7277486910994765,
+ "kappa": 0.05501682169008526,
  "by source": {
+  "episode": {
+   "bursts": 130,
+   "agreement": 0.9615384615384616
+  },
   "incident (both)": {
    "bursts": 5,
    "agreement": 0.6
@@ -23,8 +27,8 @@
  },
  "truth -> predicted": {
   "off_topic -> off_topic": 2,
-  "off_topic -> on_topic": 45,
-  "on_topic -> on_topic": 14
+  "off_topic -> on_topic": 50,
+  "on_topic -> on_topic": 139
  },
  "bursts without classified negatives": 0
 }
