@@ -51,3 +51,7 @@ detection_recall_mean_over_games,detection_recall_mean_over_games.json,2026-12-1
 detection_sensitivity,detection_sensitivity.csv,2026-12-15T07:57:05+00:00,8f5d8ab
 detection_storewide_days,detection_storewide_days.csv,2026-12-15T07:57:05+00:00,8f5d8ab
 labels_model_versions,labels_model_versions.csv,2026-12-15T07:58:45+00:00,8f5d8ab
+onoff_agreement,onoff_agreement.json,2026-12-15T09:07:16+00:00,8f5d8ab
+onoff_bursts,onoff_bursts.csv,2026-12-15T09:07:16+00:00,8f5d8ab
+onoff_agreement_chat,onoff_agreement_chat.json,2026-12-15T10:23:49+00:00,8f5d8ab
+onoff_bursts_chat,onoff_bursts_chat.csv,2026-12-15T10:23:49+00:00,8f5d8ab

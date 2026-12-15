@@ -57,12 +57,12 @@ Legend: [x] done · [~] in progress · [ ] to do. "Code" means written and teste
 - [x] Deep crawl of 2025-05-27 (HD2): fetched with phase 2 (15 Dec)
 - [~] Hand labels: the 300 negatives and the 30 dev reviews are labelled (Matias, 14 Dec) and `labels/topics_hand.csv` is committed. The 50 second labels (`data/labels_work/sheet_oriol.csv` on Drive) are not done and the text says so; if they arrive, run the agreement cell of `05_labels` and update 8.1.6 and 8.2.3
 - [x] RAG test set in `labels/rag_questions.csv`: 10 unanswerable (`u01`–`u10`) and 30 answerable questions (each with its source review), committed before the index was queried (14 Dec)
-- [ ] Precision check by hand of the detector episodes (verdict, cause, on/off-topic for episodes outside incidents); commit `labels/precision_check.csv`. **The sheet is ready on Drive** (`data/labels/precision_check.csv`, 130 of the 215 episodes to check: fill `verdict`, `cause`, `topic_type`)
+- [ ] Precision check by hand of the detector episodes (verdict, cause, on/off-topic for episodes outside incidents); commit `labels/precision_check.csv`. **The sheet is ready on Drive** (`data/labels/precision_check.csv`, 130 of the 215 episodes to check: fill `verdict`, `cause`, `topic_type`; do not look at `results/onoff_bursts*.csv` before, it holds the models' answers)
 
 **Runs on the real data (Colab, in the README order)**
 - [ ] `03_explore`
 - [~] `04_detector`: official run done (Tue 15 Dec, on Matias's own machine, before `02_clean` for round 3): 215 episodes, causal recall 35 of 52 (67 %, target 80 %: not met), mean over games 82 %, sensitivity table saved. Missing: the hand check of `labels/precision_check.csv`, then its precision cell, and the text of 8.2.1
-- [~] `05_labels`: decision model on the 300, topic F1 vs keywords and thresholds done (14 Dec). On/off-topic of the bursts done for the incidents and Valve's days (15 Dec). Missing: the alert episodes outside incidents (needs `silver/episodes_primary.parquet` and `labels/precision_check.csv` from `04_detector`, then run the burst cells again and update 8.2.2) and κ between labelers
+- [~] `05_labels`: decision model on the 300, topic F1 vs keywords and thresholds done (14 Dec). On/off-topic of the bursts done for the incidents and Valve's days (15 Dec). Run again with round 3 (15 Dec): all bursts are labelled, the alert episodes included. Missing: the hand check in `labels/precision_check.csv`, then run the burst cells again (the labels are saved, so it is quick) and update 8.2.2; and κ between labelers
 - [x] `06_rag`: index, hit@5 for dense / BM25 / hybrid, refusals (14 Dec; target not met, hybrid hit@5 0.23)
 - [ ] `07_vote`: AUC legal vs leaky on the time split
 - [ ] `08_privacy`: DP counts, information loss, k-anonymous table; topic counts with ε = 0.2 once `05_labels` has run
