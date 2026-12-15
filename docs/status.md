@@ -1,6 +1,6 @@
 # Status: what is done and what is left
 
-Last update: Tue 15 Dec 2026, evening (track A: detector precision, 8.2.1 complete). Deadline: Thu 17 Dec. Decisions are in `docs/plan.md` (D1–D15), problems in `docs/issues.md`, the run order of the notebooks in the README. Tick a box and update the date when something changes. **Who does what until Thu, and the prompts for our agents: `docs/parallel.md`.**
+Last update: Tue 15 Dec 2026, night (topic counts, second labels, slides, section 8 run and checked). **The split by tracks is over: one of us finishes everything.** Deadline: Thu 17 Dec. Decisions are in `docs/plan.md` (D1–D15), problems in `docs/issues.md`, the run order of the notebooks in the README. Tick a box and update the date when something changes. **Who does what until Thu, and the prompts for our agents: `docs/parallel.md`.**
 
 **What is left is in the GitHub issues, with priorities: start at [#44](https://github.com/carless7/steam_review_bombing/issues/44).** This file records what was done. `python -m radar.goals` shows the state of each goal.
 
@@ -57,24 +57,24 @@ Legend: [x] done · [~] in progress · [ ] to do. "Code" means written and teste
 **Human work**
 - [x] Incident list frozen (Mon 14 Dec, evening): 59 rows (19 news, 35 Valve, 5 both; 45 off-topic, 14 on-topic), `INCIDENTS_FROZEN = True`. HD2 anti-cheat stays `on_topic`, OW2 launch is `off_topic`, `hd2_roadmap_2026` checked (issues log, 14 Dec)
 - [x] Deep crawl of 2025-05-27 (HD2): fetched with phase 2 (15 Dec)
-- [~] Hand labels: the 300 negatives and the 30 dev reviews are labelled (Matias, 14 Dec) and `labels/topics_hand.csv` is committed. The 50 second labels (`data/labels_work/sheet_oriol.csv` on Drive) are not done and the text says so; if they arrive, run the agreement cell of `05_labels` and update 8.1.6 and 8.2.3
+- [x] Hand labels: the 300 negatives and the 30 dev reviews are labelled (Matias, 14 Dec) and `labels/topics_hand.csv` is committed. The 50 second labels are on Drive since 15 Dec: κ 0.60 (`about_game`) and 0.58 (topic), reported as **unverified**: we could not establish that they were made by hand and alone (#39)
 - [x] RAG test set in `labels/rag_questions.csv`: 10 unanswerable (`u01`–`u10`) and 30 answerable questions (each with its source review), committed before the index was queried (14 Dec)
 - [x] Precision check of the detector episodes (verdict, cause, on/off-topic for episodes outside incidents): the 130 rows of the D6 sample are filled in on Drive (15 Dec, #33) and committed as `labels/precision_check.csv`
 
 **Runs on the real data (Colab, in the README order)**
 - [x] `03_explore` (15 Dec, on the official silver, outside Colab)
 - [x] `04_detector`: official run done (Tue 15 Dec, on Matias's own machine, before `02_clean` for round 3): 215 episodes, causal recall 35 of 52 (67 %, target 80 %: not met), mean over games 82 %, sensitivity table saved. Precision saved on 15 Dec, evening (cells 1, 3, 11 and 12, on Matias's server): `precision_event` 73 % of the episodes, `precision_bomb` 19 %. The text of 8.2.1 is complete
-- [~] `05_labels`: decision model on the 300, topic F1 vs keywords and thresholds done (14 Dec). On/off-topic of the bursts complete (15 Dec, evening, on the GPU machine with the finished `labels/precision_check.csv`; no reading changed): 141 of 191 right (74 %, κ 0.06, target 80 %: not met), 8.2.2 and 8.4 updated. Missing: κ between labelers (#39)
+- [~] `05_labels`: decision model on the 300, topic F1 vs keywords and thresholds done (14 Dec). On/off-topic of the bursts complete (15 Dec, evening, on the GPU machine with the finished `labels/precision_check.csv`; no reading changed): 141 of 191 right (74 %, κ 0.06, target 80 %: not met), 8.2.2 and 8.4 updated. The κ between labelers is reported as unverified (#39)
 - [x] `06_rag`: index, hit@5 for dense / BM25 / hybrid, refusals (14 Dec; target not met, hybrid hit@5 0.23)
 - [x] `07_vote`: AUC legal vs leaky on the time split (15 Dec: 0.80 and 0.92)
-- [~] `08_privacy`: DP counts, information loss and k-anonymous table done (15 Dec; the DP daily counts are in `release/`, do not draw them again). Missing: the topic counts with ε = 0.2, which need `labels_work/pred_bursts.parquet` from the GPU machine
+- [x] `08_privacy`: DP counts, information loss and k-anonymous table (15 Dec); topic counts with ε = 0.2 drawn once on 15 Dec, night: `release/dp_topic_counts.csv`, 258 alert days, also on Drive. Never draw either file again
 
 **Deliverable and talk**
-- [~] `deliverable2.ipynb` section 8 drafted (14 Dec): 8.1 written from the code; 8.2 has one cell per saved result (it prints "not run yet" until the run), the text of 8.2.1 (except precision), 8.2.2, 8.2.3 and 8.2.4 is written (15 Dec), 8.2.5, 8.2.6 and 8.4 are drafted (the topic counts and the precision are missing); the title and the sections table now say deliverable 2 (15 Dec); 8.3 summarises `docs/issues.md` up to 15 Dec (add later issues); 8.4 after the results
+- [x] `deliverable2.ipynb` section 8 written and run from a clean kernel on the committed results (15 Dec, night). Sections 1-7 keep the outputs of the proposal
 - [~] "Use of generative AI" note, of `deliverable2.ipynb` updated (15 Dec); the three of us have to confirm the note
-- [ ] After the runs: `python -m radar.publish`, then commit `results/`, `release/` and `labels/` (README §6)
-- [ ] Every number in the text and the slides checked against a saved output
-- [ ] Slides and a 10–15 min talk; rehearsal
+- [x] After the runs: `python -m radar.publish`, then commit `results/`, `release/` and `labels/` (README §6)
+- [x] Every number in the text and the slides checked against a saved output
+- [~] Slides with speaker notes: `slides/steam_review_radar.pptx` and `.pdf` (14 slides, about 13 min). Missing: the rehearsal
 - [ ] Delivery on Thu 17 Dec
 
 ## 4. Open points to keep in mind

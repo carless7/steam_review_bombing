@@ -1,5 +1,7 @@
 # Parallel work, Tue 15 – Thu 17 Dec
 
+> **Superseded on Tue 15 Dec, night.** We stopped splitting the work: one of us finishes everything, and the owners and gates below no longer apply. The rules on data, privacy and targets still hold. What is left: `docs/status.md`.
+
 Written on Mon 14 Dec, evening. Delivery is on **Thu 17 Dec**. This file splits what is left so the three of us (and our agents) can work at the same time. `docs/status.md` stays the record of what is done; tick it there.
 
 ## The gates (everything else runs around them)

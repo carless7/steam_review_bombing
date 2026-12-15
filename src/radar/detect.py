@@ -433,21 +433,28 @@ def iforest_alerts(det: pd.DataFrame, features: pd.DataFrame, history: int = 90,
     return d
 
 
-def iforest_comparison(det: pd.DataFrame, features: pd.DataFrame, incidents: pd.DataFrame, seeds=range(10)) -> pd.DataFrame:
+def _iforest_run(det, features, incidents, columns, seed):
+    d = iforest_alerts(det, features, seed=seed, columns=columns)
+    d["alert"] = d.alert_iforest
+    return d, *evaluate(d, incidents)
+
+
+def iforest_comparison(det: pd.DataFrame, features: pd.DataFrame, incidents: pd.DataFrame, seeds=range(10),
+                       jobs: int = 1) -> pd.DataFrame:
     """The Forest of the sensitivity table next to the one without the crawl-time feature (plan section 4,
-    exploratory): seed 42, and the range of the recall over `seeds`."""
-    def run(columns, seed):
-        d = iforest_alerts(det, features, seed=seed, columns=columns)
-        d["alert"] = d.alert_iforest
-        return d, *evaluate(d, incidents)
+    exploratory): seed 42, and the range of the recall over `seeds`. `jobs`: processes (about 3,500 fits per run)."""
+    from joblib import Parallel, delayed
+    forests = {"all features": IFOREST_FEATURES, "without the crawl-time feature": IFOREST_CAUSAL}
+    keys = [(name, seed) for name in forests for seed in (42, *seeds)]
+    runs = dict(zip(keys, Parallel(n_jobs=jobs)(delayed(_iforest_run)(det, features, incidents, forests[n], s) for n, s in keys)))
     rows = []
-    for name, columns in (("all features", IFOREST_FEATURES), ("without the crawl-time feature", IFOREST_CAUSAL)):
-        d, summary, per = run(columns, 42)
+    for name in forests:
+        d, summary, per = runs[name, 42]
         causal = per[per.group == "causal"]
-        low_high = [run(columns, s)[1]["detected (causal)"] for s in seeds]
+        found = [runs[name, s][1]["detected (causal)"] for s in seeds]
         rows.append({"forest": name, **summary, "causal incidents found by chance": chance_hits(d, per),
                      **{f"detected, {s}": f"{int(g.detected.sum())} of {len(g)}" for s, g in causal.groupby("source_type")},
-                     "fewest detected over the seeds": min(low_high), "most detected over the seeds": max(low_high)})
+                     "fewest detected over the seeds": min(found), "most detected over the seeds": max(found)})
     return pd.DataFrame(rows)
 
 
