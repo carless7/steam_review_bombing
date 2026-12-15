@@ -65,6 +65,7 @@ Legend: [x] done · [~] in progress · [ ] to do. "Code" means written and teste
 - [x] `03_explore` (15 Dec, on the official silver, outside Colab)
 - [x] `04_detector`: official run done (Tue 15 Dec, on Matias's own machine, before `02_clean` for round 3): 215 episodes, causal recall 35 of 52 (67 %, target 80 %: not met), mean over games 82 %, sensitivity table saved. Precision saved on 15 Dec, evening (cells 1, 3, 11 and 12, on Matias's server): `precision_event` 73 % of the episodes, `precision_bomb` 19 %. The text of 8.2.1 is complete
 - [x] `05_labels`: decision model on the 300, topic F1 vs keywords and thresholds done (14 Dec). On/off-topic of the bursts complete (15 Dec, evening, on the GPU machine with the finished `labels/precision_check.csv`; no reading changed): 141 of 191 right (74 %, κ 0.06, target 80 %: not met), 8.2.2 and 8.4 updated. The κ between labelers is reported as unverified (#39)
+- [x] Isolation Forest without the crawl-time feature (15 Dec, night, exploratory): 37 of 52 against 42 with it; `results/detection_iforest_causal.csv`, 8.2.1
 - [x] Research questions 1 to 3 of the proposal (15 Dec, night): `radar.profiles`, last cell of `03_explore`, results in `results/incident_*`, text in 8.2.7. Question 4 is not answered (D11)
 - [x] `06_rag`: index, hit@5 for dense / BM25 / hybrid, refusals (14 Dec; target not met, hybrid hit@5 0.23)
 - [x] `07_vote`: AUC legal vs leaky on the time split (15 Dec: 0.80 and 0.92)

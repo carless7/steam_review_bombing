@@ -90,3 +90,4 @@ labels_agreement,labels_agreement.json,2026-12-15T19:31:08+00:00,6fdeb3b
 incident_profiles,incident_profiles.csv,2026-12-15T20:00:41+00:00,ab71591
 incident_profiles_by_type,incident_profiles_by_type.csv,2026-12-15T20:00:41+00:00,ab71591
 incident_audience,incident_audience.json,2026-12-15T20:00:41+00:00,ab71591
+detection_iforest_causal,detection_iforest_causal.csv,2026-12-15T20:12:17+00:00,eaa7270
