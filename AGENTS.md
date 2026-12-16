@@ -19,7 +19,7 @@ Issues say what is left. `docs/status.md` records what was done, and `docs/issue
 | `README.md` | Goals, data access, privacy rules, run order |
 | `docs/plan.md` | Pre-registered methods and decisions D1-D15 |
 | `docs/parallel.md` | The old split by tracks (superseded) |
-| `slides/` | The talk, with speaker notes |
+| `slides/` | The talk: 13 slides and 8 backup, no speaker notes |
 | `src/radar/` | The code; notebooks only call it |
 | `results/`, `release/`, `labels/` | The only outputs in git, written by `python -m radar.publish` |
 

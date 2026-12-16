@@ -75,7 +75,7 @@ Legend: [x] done · [~] in progress · [ ] to do. "Code" means written and teste
 - [x] `deliverable2.ipynb` section 8 written and run from a clean kernel on the committed results (15 Dec, night). Sections 1-7 keep the outputs of the proposal
 - [x] After the runs: `python -m radar.publish`, then commit `results/`, `release/` and `labels/` (README §6)
 - [x] Every number in the text and the slides checked against a saved output
-- [~] Slides with speaker notes: `slides/steam_review_radar.pptx` and `.pdf` (14 slides; about 13 min at 130 words a minute). Missing: the rehearsal
+- [~] Slides: `slides/steam_review_radar.pptx` and `.pdf` (13 slides for a 10-minute talk, and 8 backup). The speaker notes are kept out of the repository. Missing: the rehearsal
 - [ ] Delivery on Thu 17 Dec
 
 ## 4. Open points to keep in mind
