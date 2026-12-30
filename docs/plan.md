@@ -182,3 +182,24 @@ Cut order if late: (1) players collector (already cut), (2) dashboard polish, (3
 - Every number in the notebook, slides or talk comes from a saved notebook output.
 - Every problem goes to `docs/issues.md` the day it happens (date, what happened, what we changed).
 - One owner per stage notebook; code in `src/radar/`; commit messages in English, short and imperative.
+
+---
+
+## After the delivery: a note for Valve (written 30 Dec 2026, before running either test)
+
+The delivered notebook, results and slides stay as they were. This section is exploratory and nobody labels anything by hand: the 130 checked episodes are not used, because their draft came from an AI assistant reading public news.
+
+**What we already knew.** 12 of the 17 missed incidents start in a sale or award window, and 11 of the 37 Valve-only bursts start between 21 and 27 November. Test A is therefore not blind: it asks whether chance explains what we saw.
+
+**Test A. Do Valve's off-topic periods start during Steam sales and awards more often than chance?**
+- Data: `labels/valve_periods.csv` (all the periods of the screen, the store-wide ones included; the screen halves the whole history, so it does not look at the calendar) and `labels/steam_events.csv`. Only periods that start between the first and the last day of the event list.
+- A start is "in a window" if it falls in `[event start - 1, event end + 1]`.
+- Chance: each start could have been any day of its calendar year (within the event list), so its probability is the share of days of that year in a window. The p-value is the exact upper tail of the sum (Poisson-binomial).
+- **Primary:** one unit per cluster of starts (all games together; a start within 3 days of the previous one joins its cluster, dated by its first start), because one sale can move several games. Also: every period as a unit, and leaving out each game in turn.
+- Decision: the note makes the claim only if the primary p < 0.05 and it stays below 0.05 without any single game. Otherwise the note does not make it.
+
+**Test B. Does "this alert has a known cause" mean anything?**
+- Rule, by code: an episode is explained if its first day is in a window (as in A), or the developer published a Steam announcement in the two days before or on that day (public news API, developer feed only).
+- Units: the 174 alert episodes outside incidents. Comparison: the same rule on up to 200 random days of the same game, within 180 days of the episode, at least 14 days from every alert episode and every listed incident of that game (seed 42).
+- Report: explained share of the episodes, expected share from the random days, the difference, and the exact upper tail with each episode's own expected probability.
+- Decision: if the difference is not positive with p < 0.05, no "known cause" percentage goes in the note. If it is, the note gives both shares, never the first one alone.
