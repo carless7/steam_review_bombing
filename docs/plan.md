@@ -182,3 +182,38 @@ Cut order if late: (1) players collector (already cut), (2) dashboard polish, (3
 - Every number in the notebook, slides or talk comes from a saved notebook output.
 - Every problem goes to `docs/issues.md` the day it happens (date, what happened, what we changed).
 - One owner per stage notebook; code in `src/radar/`; commit messages in English, short and imperative.
+
+---
+
+## After the delivery: a note for Valve (written 30 Dec 2026, before running either test)
+
+The delivered notebook, results and slides stay as they were. This section is exploratory and nobody labels anything by hand: the 130 checked episodes are not used, because their draft came from an AI assistant reading public news.
+
+**What we already knew.** 12 of the 17 missed incidents start in a sale or award window, and 11 of the 37 Valve-only bursts start between 21 and 27 November. Test A is therefore not blind: it asks whether chance explains what we saw.
+
+**Test A. Do Valve's off-topic periods start during Steam sales and awards more often than chance?**
+- Data: `labels/valve_periods.csv` (all the periods of the screen, the store-wide ones included; the screen halves the whole history, so it does not look at the calendar) and `labels/steam_events.csv`. Only periods that start between the first and the last day of the event list.
+- A start is "in a window" if it falls in `[event start - 1, event end + 1]`.
+- Chance: each start could have been any day of its calendar year (within the event list), so its probability is the share of days of that year in a window. The p-value is the exact upper tail of the sum (Poisson-binomial).
+- **Primary:** one unit per cluster of starts (all games together; a start within 3 days of the previous one joins its cluster, dated by its first start), because one sale can move several games. Also: every period as a unit, and leaving out each game in turn.
+- Decision: the note makes the claim only if the primary p < 0.05 and it stays below 0.05 without any single game. Otherwise the note does not make it.
+
+**Test B. Does "this alert has a known cause" mean anything?**
+- Rule, by code: an episode is explained if its first day is in a window (as in A), or the developer published a Steam announcement in the two days before or on that day (public news API, developer feed only).
+- Units: the 174 alert episodes outside incidents. Comparison: the same rule on up to 200 random days of the same game, within 180 days of the episode, at least 14 days from every alert episode and every listed incident of that game (seed 42). Clarified before running: no random day is earlier than the game's first announcement (before its release nothing could explain a day), and an episode needs at least 20 random days to count.
+- Report: explained share of the episodes, expected share from the random days, the difference, and the exact upper tail with each episode's own expected probability.
+- Decision: if the difference is not positive with p < 0.05, no "known cause" percentage goes in the note. If it is, the note gives both shares, never the first one alone.
+
+**Seen after running A (descriptive, not planned).** The excess is in the autumn sale and awards windows (8 of 35 clusters, 1.1 expected); the other windows hold 5 against 4.1 expected (p = 0.40). The note may only speak of the autumn.
+
+**Test C. What does the filter remove in those periods?** Written after A and before asking the API.
+- For each period inside the event list, the review totals of its first 7 days (or of the whole period if shorter), with Valve's filter off and on. Only the totals are kept; the reviews in the answers are discarded unread.
+- Measure: share of positive reviews among the removed ones. Groups: periods that start in an autumn sale or awards window, and periods that start in no window.
+- Unit: the cluster of A (removed reviews of its periods added up). Two-sided Mann-Whitney test.
+- Decision: the note says "in autumn the filter mostly removes positive reviews" only if the median of the autumn clusters is above 50 % and p < 0.05. Otherwise it gives the two medians without that sentence.
+
+**Result of C, and what it changes (30 Dec, all of it seen after the data).** The sentence on positive reviews is not allowed (63 % against 48 %, p = 0.20). The totals show something more important: our "Valve periods" are two different things. In 18 of the 49 the filter removes at least 76 % of the reviews of the first days (all of them in 17): Valve marked the period. In the other 31 it removes at most 13 %, usually 1 or 2 %: some reviews of a busy day, which our screen (10 removed a day, 100 in all) also counted as a period. All 15 periods that start in autumn windows are of the second kind.
+
+So the claim of test A is **withdrawn, although its test passed**: the excess in autumn is in the 31, where a sale brings enough reviews for a small removed share to reach 10 a day. None of the 17 whole-period marks inside the event list starts in an autumn window (the 18th is from September 2026, after the list ends). We do not know what removes the small share.
+
+Test D (`radar.note.test_d`) reports the detector with both kinds apart. The cut at one half was chosen after seeing the shares, but nothing lies between 13 % and 76 %. It is a correction of our ground truth found after the results: the delivered recall (35 of 52) stays the official one, and the note says so when it gives the other.

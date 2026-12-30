@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Review radar</title>
+<meta name="claude:search" content="An illustrated story about telling Steam review bombs from real complaints. The reader guesses which of two waves of bad reviews is a bomb, replays an alarm day by day, sorts made-up reviews like the AI model does, and sees where the model failed and how it was corrected. Dark slate page with blue, red and violet charts, ending in three questions about the off-topic review filter.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap">
+<style>
+:root{--bg:#131d28;--ink:#f2f6f9;--soft:#adbbc7;--line:#2e3f4e;--up:#4a9ad4;--down:#dd5f3f;--bomb:#9b7fe0;--game:#c7d5e0}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:12px;scroll-behavior:smooth}
+body{margin:0;color-scheme:dark;background:var(--bg);color:var(--ink);font:17px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+section,footer,.top,.intro{padding-inline:max(5vw,16px)}section>*,footer>*,.top>*,.intro>*{max-width:1080px;margin-inline:auto}
+section{padding-block:clamp(48px,7vw,104px)}
+h1,h2{font-stretch:118%;font-weight:800;letter-spacing:-.015em;line-height:1.06;text-wrap:balance;margin-block:0 .5em}
+h1{font-size:clamp(36px,6.6vw,76px)}h2{font-size:clamp(28px,4vw,46px);padding-right:max(0px,100% - 19em)}h3{font-size:20px;line-height:1.25;font-weight:700;margin-block:0 .4em}
+p{margin-block:0 1em}.lead{font-size:clamp(18px,2vw,21px);color:var(--soft);padding-right:max(0px,100% - 38em)}.lead b{color:var(--ink)}
+.small{font-size:15px;color:var(--soft)}.gap{margin-top:clamp(32px,5vw,64px)!important}
+a{color:inherit}.top nav{display:flex;gap:6px 24px;flex-wrap:wrap;font-size:15px;padding-block:14px}.top a{display:flex;align-items:center;min-height:32px;text-decoration:none;color:var(--soft)}.top a:hover{color:var(--ink);text-decoration:underline}
+header{background:linear-gradient(#0b121a,#1b2f42)}.intro{padding-top:clamp(20px,3vw,40px)}.capt{background:#1b2f42;margin:0;padding:10px max(5vw,16px) 18px}.capt span{display:block;max-width:1080px;margin-inline:auto}
+button{font:700 16px/1.2 Archivo,system-ui,sans-serif;min-height:46px;padding:0 18px;border:1px solid #4a6073;border-radius:4px;background:none;color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--ink)}button[aria-pressed=true],.main{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+svg{display:block;width:100%}svg text{font:14px Archivo,system-ui,sans-serif;fill:var(--soft)}svg text.b{fill:var(--ink);font-weight:700}g[tabindex]{outline:none;cursor:pointer}g[tabindex]:hover .h,g[tabindex]:focus .h{fill:#ffffff26}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px clamp(28px,5vw,72px)}.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px clamp(24px,4vw,56px)}
+.big{display:block;font-stretch:118%;font-size:clamp(44px,6vw,76px);font-weight:800;line-height:1;letter-spacing:-.02em}
+.three .big{font-size:clamp(38px,4.2vw,52px);white-space:nowrap}.wave{display:flex;flex-direction:column;gap:12px}.wave svg{height:220px}.wave button{align-self:flex-start}
+#verdict{min-height:3.1em;scroll-margin-bottom:24px;font-size:19px;margin:24px auto 0}
+.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px clamp(16px,3vw,40px)}.flow div{position:relative}.flow svg{height:72px;width:96px;margin-bottom:12px}.flow p{margin:0;color:var(--soft);font-size:16px}
+.replay{display:grid;grid-template-columns:minmax(0,2.3fr) minmax(0,1fr);gap:24px clamp(24px,4vw,56px);align-items:center;margin-top:20px}
+#state{font-stretch:118%;font-size:clamp(32px,4vw,48px);font-weight:800;line-height:1;margin:0 0 14px}#state.on{color:#f07a59}
+.chk{list-style:none;padding:0;margin:0 0 14px}.chk li{padding:5px 0 5px 30px;position:relative;color:var(--soft)}.chk li::before{content:"";position:absolute;left:0;top:9px;width:16px;height:16px;border:2px solid var(--soft);border-radius:50%}.chk li.on{color:var(--ink)}.chk li.on::before{background:var(--down);border-color:var(--down)}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--ink);cursor:pointer}.strip{display:flex;gap:2px;height:10px}.strip i{flex:1;background:var(--line)}.strip i.on{background:var(--down)}.strip i.now{outline:2px solid var(--ink)}
+.key{display:flex;flex-wrap:wrap;gap:4px 22px;font-size:15px;margin-bottom:8px}.key svg{display:inline-block;width:14px;height:14px;margin-right:7px;vertical-align:-2px}
+.waffle{display:grid;grid-template-columns:repeat(43,1fr);gap:3px}.waffle i{aspect-ratio:1;background:#33485a}.waffle i.on{background:var(--ink)}
+.reader{background:#1d1b33}.ask{background:#1c4159}.reader{--line:#3b3860;--soft:#bcb9d3}.ask{--soft:#c4d6e2;--line:#3a6580}
+.card{background:#0f1a25;border-radius:6px;padding:clamp(18px,3vw,28px);display:grid;grid-template-columns:56px minmax(0,1fr);gap:4px 18px;min-height:190px;align-content:start}
+.card .th{width:56px;height:56px;background:#3a1f1c;border-radius:3px;display:grid;place-items:center}.card .th svg{width:30px;height:30px}.card b{align-self:center;font-size:18px}.card blockquote{grid-column:1/-1;margin:14px 0 0;font-size:clamp(20px,2.4vw,26px);line-height:1.35}
+.sort{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:24px clamp(24px,4vw,56px);align-items:start;margin-top:24px}.sort .bar{margin-top:14px}
+.hb{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr);gap:8px 16px;align-items:center;font-size:16px}.hb div{display:flex;align-items:center;gap:10px}.hb i{height:18px;border-radius:0 3px 3px 0;background:var(--c,var(--game));flex:0 1 auto}.hb span{color:var(--soft)}.hb div{white-space:nowrap}
+.dots{display:grid;grid-template-columns:repeat(auto-fill,minmax(20px,1fr));gap:7px;max-width:520px}.dots i{aspect-ratio:1;border-radius:50%;border:2px solid var(--bomb)}.dots i.on{background:var(--bomb)}
+#cut line,#cut text{transition:transform .7s}
+.cols{display:flex;gap:2px;height:130px;align-items:flex-end}.cols i{flex:1;background:var(--ink);min-height:2px}.cap{display:flex;justify-content:space-between;gap:16px;font-size:15px;color:var(--soft);margin-top:8px}.cap span:last-child{text-align:right}
+.q{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px clamp(28px,5vw,72px);padding-block:clamp(24px,3vw,40px)}.q h3{font-size:clamp(21px,2.4vw,27px)}.q p{margin-bottom:0;color:var(--soft)}
+table{width:100%;border-collapse:collapse;font-size:16px}td,th{padding:8px 16px 8px 0;text-align:left;vertical-align:top;font-weight:400}td,thead th{color:var(--soft)}#kept td{text-align:right;white-space:nowrap;padding-right:0}
+details{margin-top:20px}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700;text-decoration:underline;text-underline-offset:4px}
+.notes{color:var(--soft);padding-left:1.1em;margin-block:0;padding-right:max(0px,100% - 46em)}.notes li{margin-bottom:.6em}
+footer{padding-block:0 40px;font-size:15px;color:var(--soft)}
+@media(max-width:780px){.replay,.sort,.three,.q{grid-template-columns:minmax(0,1fr)}.flow{grid-template-columns:repeat(2,minmax(0,1fr))}.waffle{grid-template-columns:repeat(24,1fr)}}
+@media(max-width:560px){.two{grid-template-columns:minmax(0,1fr)}.wave svg{height:170px}#cases thead{display:none}#cases tr{display:block;padding-block:10px}#cases td,#cases th{display:block;padding:0}.hb{grid-template-columns:minmax(0,8em) minmax(0,1fr);gap:8px 12px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style></head><body>
+<header>
+<div class="top"><nav aria-label="Sections"><a href="#problem">The problem</a><a href="#alarm">The alarm</a><a href="#reader">The AI reader</a><a href="#tried">What failed</a><a href="#questions">Questions for you</a></nav></div>
+<div class="intro"><h1>Broken game or review bomb?</h1>
+<p class="lead">When thousands of bad reviews land on a game overnight, the numbers look much the same either way. We built a radar in two parts: <b>an alarm</b> that notices the wave, and <b>an AI reader</b> that works out what it is about.</p></div>
+<svg id="sky" height="380" role="img" aria-label="Good and bad reviews of Helldivers 2 per day, February to August 2024. The largest wave of bad reviews is on 3 to 6 May."></svg>
+<p class="small capt"><span>Helldivers 2 on Steam, every day from February to August 2024. Good reviews go up, bad reviews go down.</span></p>
+</header>
+
+<section id="problem">
+<h2>One of these is a review bomb. Can you tell which?</h2>
+<p class="lead">Same game, three months apart. Each chart shows the bad reviews per day, drawn to its own highest day.</p>
+<div class="two">
+<div class="wave"><h3 id="ta">Wave A</h3><svg id="qa" role="img" aria-label="Wave A: bad reviews per day"></svg><button id="pick-a">A is the bomb</button></div>
+<div class="wave"><h3 id="tb">Wave B</h3><svg id="qb" role="img" aria-label="Wave B: bad reviews per day"></svg><button id="pick-b">B is the bomb</button></div>
+</div>
+<p id="verdict" aria-live="polite"></p>
+<div class="two gap">
+<div><h3 style="color:#b8a2ee">Review bomb</h3><p>A wave about something outside the game: an account rule, politics, a store deal. Steam can take it out of the score.</p></div>
+<div><h3 style="color:var(--game)">Real complaint</h3><p>A wave about the game itself: crashes, balance, prices, a bad update. Buyers should know about it.</p></div>
+</div>
+<h3 class="gap">How the radar works</h3>
+<div class="flow">
+<div><svg viewBox="0 0 96 72" aria-hidden="true"><g fill="var(--up)"><rect x="4" y="22" width="12" height="18"/><rect x="20" y="16" width="12" height="24"/><rect x="36" y="20" width="12" height="20"/><rect x="52" y="12" width="12" height="28"/><rect x="68" y="18" width="12" height="22"/></g><g fill="var(--down)"><rect x="4" y="42" width="12" height="5"/><rect x="20" y="42" width="12" height="4"/><rect x="36" y="42" width="12" height="6"/><rect x="52" y="42" width="12" height="28"/><rect x="68" y="42" width="12" height="18"/></g></svg><h3>Count</h3><p>Good and bad reviews of each day, from Steam's public API.</p></div>
+<div><svg viewBox="0 0 96 72" aria-hidden="true"><path d="M8 50h34l8-38 8 38h30" fill="none" stroke="var(--ink)" stroke-width="4" stroke-linejoin="round"/><path d="M4 30h88" stroke="var(--down)" stroke-width="3" stroke-dasharray="7 5"/></svg><h3>Alarm</h3><p>Says <b>when</b>: today is far from normal for this game.</p></div>
+<div><svg viewBox="0 0 96 72" aria-hidden="true"><rect x="8" y="8" width="50" height="56" rx="4" fill="#24384a"/><path d="M17 22h32M17 33h32M17 44h20" stroke="var(--soft)" stroke-width="4"/><circle cx="62" cy="42" r="17" fill="var(--bg)" stroke="var(--bomb)" stroke-width="5"/><path d="M74 55l14 13" stroke="var(--bomb)" stroke-width="6" stroke-linecap="round"/></svg><h3>Reader</h3><p>Says <b>why</b>: a small AI model reads up to 500 bad reviews of the wave.</p></div>
+<div><svg viewBox="0 0 96 72" aria-hidden="true"><circle cx="30" cy="22" r="13" fill="var(--game)"/><path d="M6 66c0-34 48-34 48 0z" fill="var(--game)"/><path d="M64 34l9 9 17-20" fill="none" stroke="var(--ink)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg><h3>Person</h3><p>Decides. The radar changes no score, it only brings the evidence.</p></div>
+</div>
+</section>
+
+<section id="alarm" style="padding-top:0">
+<h2>The alarm: is today normal for this game?</h2>
+<p class="lead">It compares each day with the 28 days before it, and never looks ahead. Press play, or drag the day.</p>
+<div class="bar" id="which" role="group" aria-label="Which wave to replay"></div>
+<div class="replay">
+<div><svg id="scope" height="340" role="img" aria-label="Bad reviews of the last 28 days and of the chosen day, with the alarm line"></svg>
+<div class="strip" id="strip" aria-hidden="true"></div>
+<input type="range" id="day" min="0" step="1" aria-label="Day"></div>
+<div><p id="state">Quiet</p><p id="now" aria-live="polite"></p>
+<ul class="chk" id="chk"><li>Bad reviews above the alarm line</li><li>A worse mix than usual</li><li>At least 20 bad reviews</li></ul>
+<button id="play" class="main">Play</button></div>
+</div>
+
+<h2 class="gap">It caught 31 of 35 known waves</h2>
+<p class="lead">14 of 18 that Steam's off-topic filter hid, and 17 of 17 that the press wrote about and the filter left up. Point at a wave to see its story.</p>
+<p id="case" aria-live="polite" style="min-height:3.1em"></p>
+<p class="key"><span><svg viewBox="0 0 14 14"><circle cx="7" cy="7" r="6" fill="var(--game)"/></svg>Hidden by the filter</span><span><svg viewBox="0 0 14 14"><circle cx="7" cy="7" r="5" fill="none" stroke="var(--game)" stroke-width="2.5"/></svg>Left up</span><span><svg viewBox="0 0 14 14"><path d="M2 2l10 10M12 2L2 12" stroke="var(--down)" stroke-width="3" stroke-linecap="round"/></svg>Missed</span></p>
+<svg id="time" height="340" role="group" aria-label="The 35 waves by date and by bad reviews on the worst day"></svg>
+<div class="two" style="margin-top:28px"><p class="small"><b style="color:var(--ink)">Two came late.</b> Cyberpunk 2077 in 2022 took five days and Dying Light in 2021 took two.</p><p class="small"><b style="color:var(--ink)">Two were too faint.</b> Last Epoch had 14 bad reviews on its worst day, and Warframe's jump in March 2022 was not far enough from a normal month.</p></div>
+<details><summary>See the 35 waves as a table</summary><table id="cases"><thead><tr><th>Start</th><th>Game</th><th>What happened</th><th>Worst day</th><th>Result</th></tr></thead><tbody></tbody></table></details>
+
+<div class="two gap" style="align-items:center"><div><h3>It also rings a lot</h3><p class="small" style="margin:0">215 alerts in 30 games over the whole history, and 36 of them match a wave on this page or a bad launch from the press. Of the 174 outside our first list, 60 % start during a sale or within two days of a developer announcement, against 32 % of random days.</p></div>
+<div><div class="waffle" id="waffle" role="img" aria-label="36 of 215 alerts match a known wave"></div><div class="cap"><span>36 known waves</span><span>179 other alerts</span></div></div></div>
+</section>
+
+<section id="reader" class="reader">
+<h2>The AI reader: what are people angry about?</h2>
+<p class="lead">For each bad review, a small AI model answers two questions: is it about the game, and what is the complaint? Try its job.</p>
+<div class="sort">
+<div><div class="card"><div class="th"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10.2c.9 0 1.6.6 1.9 1.4l2.7 7c.7 1.8-.6 3.6-2.4 3.6h-5l.9 4.4c.3 1.6-1.6 2.6-2.7 1.4L7 15zM2 3h3v12H2z" fill="var(--down)"/></svg></div><b>Not recommended</b><blockquote id="rev"></blockquote></div>
+<div class="bar"><button id="say-game">About the game</button><button id="say-else">Something else</button></div></div>
+<div><p id="count" class="small"></p><p id="told" aria-live="polite" style="font-size:18px;min-height:7em"></p><button id="next" hidden>Next review</button></div>
+</div>
+<p class="small" style="margin-top:14px">We made up these five reviews. The answers follow the guide we used to label real ones.</p>
+
+<div class="two gap"><div><h3>Why not just search for words?</h3><p>We tried. A list of keywords breaks as soon as people write in another language or skip the obvious word. The AI reader copes much better.</p><p class="small">Score from 0 to 1 for naming the complaint (macro-F1 over 8 topics), on 300 reviews that we labelled.</p></div>
+<div><h3>All languages</h3><div class="hb" id="s0"></div><h3 style="margin-top:24px">Languages other than English and Spanish</h3><div class="hb" id="s1"></div></div></div>
+
+<h2 class="gap">Now the two waves look different</h2>
+<p class="lead">This is what the reader found in the bad reviews of A and B. The protest is about accounts and the company. The other wave is about how the game plays.</p>
+<div class="two"><div><h3>A: May 2024, PlayStation account rule</h3><div class="hb" id="ma"></div></div><div><h3>B: August 2024, weapon nerfs</h3><div class="hb" id="mb"></div></div></div>
+
+<h2 class="gap">But its first verdict was wrong</h2>
+<div class="two" style="align-items:center"><div><span class="big">49 %</span><p style="margin-top:12px">of the bad reviews in wave A are not about the game, said the reader. Our rule asked for half, so it called the protest a normal wave.</p></div>
+<div><div class="dots" id="shy" role="img" aria-label="89 reviews that are not about the game, 25 of them found by the reader"></div><p style="margin:16px 0 0">The reason: <b>the reader is shy.</b> Of 89 labelled reviews that were not about the game, it found 25. The other 64 it filed as "about the game".</p></div></div>
+
+<h3 class="gap">If you know how shy it is, you can move the line</h3>
+<p style="padding-right:max(0px,100% - 46em)">When half of a wave is about something else, this reader will only report about 17 %. So that is where the line belongs. Here are the 24 waves from the press, each at the share that the reader gave it.</p>
+<div class="bar" role="group" aria-label="Where to put the line"><button id="cut-half" aria-pressed="true">Line at half</button><button id="cut-new" aria-pressed="false">Line at 17 %</button><span id="right" aria-live="polite" style="font-weight:700;margin-left:8px"></span></div>
+<svg id="cut" height="230" role="group" aria-label="24 waves by the share of bad reviews that are not about the game" style="margin-top:12px"></svg>
+<p id="wave" class="small" aria-live="polite" style="min-height:1.6em"></p>
+<p class="small" style="padding-right:max(0px,100% - 46em)">Take it as a promising idea, not as a result. We thought of it after seeing these 24 waves, and the closest one is half a point from the line. The 17 % has its own margin of error: within it, between 20 and 24 would be right. It needs new waves to prove itself.</p>
+
+<div class="two gap" style="align-items:center"><div><h3>Bombers do play the game</h3><p style="margin:0">In the typical bomb, half of the authors had played for more than 39 hours, and only about 4 in 100 for less than one. They have played much less than the people who complain about the game itself, though.</p></div><div><div class="hb" id="hours"></div><p class="small" style="margin:12px 0 0">Median hours at the time of the review, in 8 bombs and 11 real complaints from the press.</p></div></div>
+</section>
+
+<section id="tried">
+<h2>What else we tried, and what failed</h2>
+<div class="three">
+<div><span class="big">7 of 30</span><h3 style="margin-top:14px">Asking the reviews</h3><p class="small">You ask a question, a search finds five reviews and an AI model answers from them. It only found the review we were after in 7 of 30 questions. We wanted 24, so this one failed.</p></div>
+<div><span class="big">42 <span style="color:var(--soft)">→</span> 37</span><h3 style="margin-top:14px">A smarter alarm</h3><p class="small">A model that also looks at who writes caught 42 of 52 periods, against 35 for our simple rule. But one clue came from the future. Without it, 37.</p></div>
+<div><span class="big">.92 <span style="color:var(--soft)">→</span> .80</span><h3 style="margin-top:14px">Guessing the vote</h3><p class="small">Can a model tell a good review from a bad one without reading it? The score looked great, until we removed the data that did not exist yet when the review was written. A coin gets .50.</p></div>
+</div>
+</section>
+
+<section id="questions" class="ask">
+<h2>Three things we would love to ask you</h2>
+<div class="q"><div><h3>What are the few reviews the filter removes on busy days?</h3><p>In 18 periods it removes most or all reviews. In 31 others, such as sale days in PUBG or Dead by Daylight, it removes 13 % at most and usually 1 or 2 %, both good and bad. We could not tell why.</p></div>
+<div><div class="cols" id="gone" role="img" aria-label="Share of reviews removed in each of the 49 periods, from smallest to largest"></div><div class="cap"><span>31 periods: a few reviews</span><span>18 periods: most or all</span></div><p id="period" style="margin-top:8px;font-size:15px">Share of the reviews removed in the first week of each period.</p></div></div>
+<div class="q"><div><h3>Are some waves left up on purpose?</h3><p>We had called these three off-topic, but the filter removed nothing in their first days. We wonder where you draw the line.</p></div>
+<table id="kept"><caption hidden>Reviews removed in the first days of three waves</caption><tbody></tbody></table></div>
+<div class="q"><div><h3>Would something this simple be of any use to you?</h3></div><p>You surely see far more than public counts and texts. We are curious about what we are missing.</p></div>
+</section>
+
+<section>
+<h3>Before you trust the numbers</h3>
+<ul class="notes small">
+<li>The 35 waves are the 18 periods that the filter hid almost whole and 17 waves from the press. We separated those 18 from 31 lighter ones after seeing the results. Counting both kinds, the alarm found 35 of 52. The 31 are not waves of bad reviews for the most part: it found 4 of the 17 it could judge.</li>
+<li>Four bad launches from the press are left out of the 35, because a new game has no past to compare with.</li>
+<li>The alarm line is a robust z-score of 3.5 on the logarithm of the count, corrected by weekday. If half of the other games jump on the same day, it stays quiet.</li>
+<li>The reader is tev1 4B, which runs on one gaming graphics card. It read 53,322 bad reviews. The chat model is granite4 3B.</li>
+<li>We revised our 300 labels once with the help of an AI assistant, before comparing any model. With the first labels the reader scores 0.56 and the keywords 0.22.</li>
+<li>At the level of whole waves, the rule at one half was right in 74 % of 191 waves, about the same as always answering "about the game". Of the 15 periods that only the filter marks almost whole, the line at 17 % agrees in 12.</li>
+<li>A review that was changed later counts with its current vote. Daily and topic counts include a little random noise, which we add to protect reviewers.</li>
+</ul>
+</section>
+<footer><p>An independent student project, not affiliated with or endorsed by Valve. Public Steam reviews API, data up to 11 December 2026.</p></footer>
+<script>{
+const D=/*DATA*/null;
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'),num=n=>n.toLocaleString('en-US'),pc=v=>Math.round(100*v)+' %',
+at=(s,i)=>{const d=new Date(s+'T12:00');d.setDate(d.getDate()+i);return d},fmt=(d,o={day:'numeric',month:'short',year:'numeric'})=>d.toLocaleDateString('en-GB',o),day=(s,o)=>fmt(at(s,0),o),short={day:'numeric',month:'short'},my={month:'short',year:'numeric'};
+
+function sky(){
+const s=$('sky'),W=s.clientWidth,H=380,d=D.sky,up=Math.max(...d.map(r=>r[0])),dn=Math.max(...d.map(r=>r[1])),k=(H-20)/(up+dn),z=8+up*k,w=W/d.length,g=w>4?1:0,m=d.findIndex(r=>r[1]===dn);let o='';
+d.forEach((r,i)=>{o+=`<rect x="${i*w}" y="${z-r[0]*k}" width="${w-g}" height="${r[0]*k}" fill="var(--up)"/><rect x="${i*w}" y="${z+1}" width="${w-g}" height="${r[1]*k}" fill="var(--down)"/>`});
+const X=(m+3)*w+10,Y=z+dn*k,pad=Math.max(W*.05,16),wide=W>700;
+o+=`<text class="b" x="${X}" y="${Y-26}" style="font-size:${wide?22:17}px">${num(dn)} bad reviews</text><text x="${X}" y="${Y-6}">${wide?'in one day, 5 May 2024':'on 5 May 2024'}</text><text x="${pad}" y="${z-Math.max(...d.slice(0,30).map(q=>q[0]))*k-12}">Launch</text>`;
+s.innerHTML=o}
+
+let told=false;
+const quiz={a:{r:D.replay.a,skip:7,col:'--bomb',t:'Wave A: May 2024, 48,816 on the worst day'},b:{r:D.replay.b,skip:0,col:'--game',t:'Wave B: August 2024, 1,037 on the worst day'}};
+function wave(key){
+const q=quiz[key],s=$('q'+key),W=s.clientWidth,H=s.clientHeight,i0=q.r.days.length-(key==='a'?17:16),d=q.r.days.slice(i0).map(r=>r[1]),n=16,m=Math.max(...d),w=W/n;let o='';
+d.slice(0,n).forEach((v,i)=>{const h=Math.max(2,v/m*(H-4));o+=`<rect x="${i*w}" y="0" width="${w-3}" height="${h}" fill="var(${told?q.col:'--down'})"/>`});s.innerHTML=o}
+const guess=k=>{told=true;$('ta').textContent=quiz.a.t;$('tb').textContent=quiz.b.t;
+$('verdict').innerHTML=(k==='a'?'<b>Yes, it is A.</b> ':'<b>It is A.</b> ')+'Players were protesting because they would need a PlayStation account. B is about the game: weapon nerfs and bugs. The shapes are no help, and the size only tells you how loud it was.';wave('a');wave('b');$('verdict').scrollIntoView({block:'nearest'})};
+$('pick-a').onclick=()=>guess('a');$('pick-b').onclick=()=>guess('b');
+
+const med=a=>{a=[...a].sort((x,y)=>x-y);const n=a.length>>1;return a.length%2?a[n]:(a[n-1]+a[n])/2};
+function judge(r,i){
+const b=r.days.slice(i-28,i),dow=j=>at(r.from,j).getDay(),y=b.map(x=>Math.log1p(x[1])),m=med(y),wk={};
+for(let q=0;q<7;q++)wk[q]=med(y.filter((_,j)=>dow(i-28+j)===q))-m;
+const res=y.map((v,j)=>v-wk[dow(i-28+j)]),c=med(res),mad=Math.max(med(res.map(v=>Math.abs(v-c))),.1),t=wk[dow(i)],line=Math.expm1(c+t+3.5*mad/.6745),usual=Math.expm1(c+t),[g,n]=r.days[i],share=n/(g+n),us=med(b.map(x=>x[1]/(x[0]+x[1])));
+return{line,usual,n,share,us,ok:[n>line,share>us,n>=20]}}
+const names={a:['A: account protest',11],b:['B: weapon nerfs',7],c:['Cyberpunk 2077: the late one',6]};
+let cur='a',i=11,timer=null;
+function scope(){
+const r=D.replay[cur],k=i+28,j=judge(r,k),s=$('scope'),W=s.clientWidth,H=340,L=48,B=30,T=22,all=r.days.map(x=>x[1]),hi=Math.log10(Math.max(...all)*1.6),lo=Math.log10(Math.max(5,Math.min(...all)*.7)),y=v=>T+(hi-Math.log10(Math.max(v,10**lo)))/(hi-lo)*(H-T-B),w=(W-L)/29.5,on=j.ok.every(Boolean);let o='';
+o+=`<rect x="${L}" y="${y(j.line)}" width="${W-L}" height="${H-B-y(j.line)}" fill="#1d2f3f"/>`;
+for(let p=1;p<6;p++)if(p>=lo&&p<=hi)o+=`<line x1="${L}" x2="${W}" y1="${y(10**p)}" y2="${y(10**p)}" stroke="var(--line)"/><text x="${L-8}" y="${y(10**p)+5}" text-anchor="end">${p<3?10**p:10**(p-3)+'K'}</text>`;
+o+=`<line x1="${L}" x2="${W}" y1="${y(j.line)}" y2="${y(j.line)}" stroke="var(--ink)" stroke-width="2" stroke-dasharray="7 5"/><text class="b" x="${L+8}" y="${y(j.line)-8}">Alarm line</text><text x="${L+8}" y="${H-B-10}">Normal for this game</text>`;
+r.days.slice(k-28,k).forEach((x,q)=>o+=`<circle cx="${L+(q+.7)*w}" cy="${y(x[1])}" r="${W<480?3:4}" fill="var(--soft)"/>`);
+const X=L+28.6*w;o+=`<line x1="${X}" x2="${X}" y1="${H-B}" y2="${y(j.n)}" stroke="var(${on?'--down':'--game'})" stroke-width="3"/><circle cx="${X}" cy="${y(j.n)}" r="9" fill="var(${on?'--down':'--game'})"/><text x="${L}" y="${H-8}">${fmt(at(r.from,k-28),short)}</text><text class="b" x="${W}" y="${H-8}" text-anchor="end">${fmt(at(r.from,k),short)}</text>`;
+s.innerHTML=o;
+$('state').textContent=on?'Alarm':'Quiet';$('state').className=on?'on':'';
+const st=Math.round((at(r.from,k)-at(r.start,0))/864e5);
+$('now').textContent=`${fmt(at(r.from,k))}: ${num(j.n)} bad reviews. A normal day has about ${num(Math.round(j.usual))}.`+(cur==='c'&&st>=0&&st<5?' The wave has started, but the count has not moved.':cur==='c'&&st===5?' Five days late, so we count it as missed.':'');
+$('chk').querySelectorAll('li').forEach((l,q)=>l.className=j.ok[q]?'on':'');
+$('strip').innerHTML=r.alert.map((a,q)=>`<i class="${a?'on':''}${q===i?' now':''}"></i>`).join('');$('day').max=r.alert.length-1;$('day').value=i}
+const stop=()=>{clearInterval(timer);timer=null;$('play').textContent='Play'};
+$('which').innerHTML=Object.keys(names).map(k=>`<button id="see-${k}" aria-pressed="${k===cur}">${names[k][0]}</button>`).join('');
+$('which').onclick=e=>{const b=e.target.closest('button');if(!b)return;stop();cur=b.id.slice(4);i=names[cur][1];$('which').querySelectorAll('button').forEach(q=>q.setAttribute('aria-pressed',q===b));scope()};
+$('day').oninput=e=>{stop();i=+e.target.value;scope()};
+$('play').onclick=()=>{if(timer)return stop();const n=D.replay[cur].alert.length;i=0;scope();$('play').textContent='Stop';timer=setInterval(()=>{if(++i>=n){i=n-1;stop()}scope()},480)};
+
+const res=c=>c.found?(c.delay<0?'caught the day before':c.delay?'caught the day after':'caught on the first day'):'missed',t=d=>+at(d,0);
+const tell=c=>$('case').innerHTML=`<b>${esc(c.game)}, ${day(c.start)}.</b> ${esc(c.what)}. ${num(c.peak)} bad reviews on the worst day, ${res(c)}.`;
+function time(){
+const s=$('time'),W=s.clientWidth,H=340,L=46,R=12,T=26,B=30,a=t('2015-06-01'),z=t('2027-01-31'),x=d=>L+(t(d)-a)/(z-a)*(W-L-R),y=v=>T+(5-Math.log10(v))/4*(H-T-B);
+let o=`<text x="${L}" y="14">Bad reviews on the worst day</text>`;
+for(const v of [10,100,1e3,1e4,1e5])o+=`<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-8}" y="${y(v)+5}" text-anchor="end">${v<1e3?v:v/1e3+'K'}</text>`;
+for(let Y=2016;Y<2027;Y+=W<620?3:2)o+=`<text x="${x(Y+'-01-01')}" y="${H-8}" text-anchor="middle">${Y}</text>`;
+D.cases.forEach((c,q)=>{const X=x(c.start),Y=y(c.peak);o+=`<g tabindex="0" data-i="${q}" role="img" aria-label="${esc(c.game+', '+day(c.start)+', '+res(c))}"><circle class="h" cx="${X}" cy="${Y}" r="15" fill="transparent"/>`+(c.found?`<circle cx="${X}" cy="${Y}" r="${c.mark?6:5}" fill="var(${c.mark?'--game':'--bg'})" stroke="var(${c.mark?'--bg':'--game'})" stroke-width="${c.mark?1.5:2.5}"/>`:`<path d="M${X-5} ${Y-5}l10 10M${X+5} ${Y-5}l-10 10" stroke="var(--down)" stroke-width="3.5" stroke-linecap="round"/>`)+'</g>'});
+s.innerHTML=o;s.querySelectorAll('g').forEach(g=>g.onpointerenter=g.onfocus=g.onclick=()=>tell(D.cases[g.dataset.i]))}
+$('cases').tBodies[0].innerHTML=D.cases.map(c=>`<tr><td>${day(c.start)}</td><th scope="row">${esc(c.game)}</th><td>${esc(c.what)}</td><td>${num(c.peak)} bad</td><td>${res(c)[0].toUpperCase()+res(c).slice(1)}</td></tr>`).join('');
+$('waffle').innerHTML=Array.from({length:D.alerts[1]},(_,q)=>`<i${q<D.alerts[0]?' class="on"':''}></i>`).join('');
+
+const label={performance:'Performance',bugs:'Bugs',servers:'Servers',price_monetisation:'Price',account_drm:'Account rules',publisher_external:'The company',content_design:'Gameplay and content',other:'Jokes and other'};
+let c=0,hits=0;
+function card(){const q=D.cards[c];$('rev').innerHTML=esc(q.text)+(q.means?`<br><span class="small">"${esc(q.means)}"</span>`:'');$('count').textContent=`Review ${c+1} of ${D.cards.length}`;$('told').textContent='Is this complaint about playing the game, or about something around it?';$('next').hidden=true;['game','else'].forEach(k=>{$('say-'+k).disabled=false;$('say-'+k).setAttribute('aria-pressed',false)})}
+const answer=g=>{const q=D.cards[c],ok=q.game===g;if(!$('next').hidden)return;hits+=ok;$('say-'+(g?'game':'else')).setAttribute('aria-pressed',true);
+$('told').innerHTML=`<b>${ok?'Right.':'Not quite.'} ${q.game?'It is about the game.':'It is about something else.'}</b><br>Complaint: ${label[q.topic].toLowerCase()}.<br>${q.words===q.topic?'A keyword list gets this one too.':'A keyword list finds nothing here.'}`+(c===D.cards.length-1?`<br><br>You got ${hits} of ${D.cards.length}.`:'');
+$('next').hidden=false;$('next').textContent=c===D.cards.length-1?'Start again':'Next review'};
+$('say-game').onclick=()=>answer(true);$('say-else').onclick=()=>answer(false);$('next').onclick=()=>{c++;if(c===D.cards.length){c=0;hits=0}card()};card();
+
+const bars=(id,rows,max,f)=>$(id).innerHTML=rows.map(([n,v,col])=>`<span>${n}</span><div><i style="width:${72*v/max}%;--c:var(${col||'--game'})"></i>${f(v)}</div>`).join('');
+[0,1].forEach(q=>bars('s'+q,[['Keywords',D.scores.keywords[q]],['Small chat model',D.scores['chat LLM'][q]],['Our AI reader',D.scores['decision model'][q],'--bomb']],.7,v=>v.toFixed(2)));
+const order=['account_drm','publisher_external','content_design','other','performance','bugs','price_monetisation','servers'];
+for(const k of ['a','b'])bars('m'+k,order.map(o=>[label[o],D.topics[k][o],/account|publisher/.test(o)?'--bomb':'--game']),.65,pc);
+$('shy').innerHTML=Array.from({length:89},(_,q)=>`<i${q<25?' class="on"':''}></i>`).join('');
+bars('hours',[['Review bombs',39,'--bomb'],['Real complaints',257]],257,v=>v+' hours');
+
+let cut=.5;
+function strip(){
+const s=$('cut'),W=s.clientWidth,H=230,M=.66,L=4,x=v=>L+v/M*(W-L-8),B=34,r=W<520?7:9,put=[];let o='';
+for(const v of [0,.1,.2,.3,.4,.5,.6])o+=`<text x="${x(v)}" y="${H-8}" text-anchor="${v?'middle':'start'}">${100*v}${W<520?'':' %'}</text>`;
+o+=`<line x1="${L}" x2="${W}" y1="${H-B}" y2="${H-B}" stroke="var(--line)"/>`;
+D.waves.forEach((v,q)=>{const X=Math.max(L+r,x(v.share));let row=0;while(put.some(p=>p[1]===row&&Math.abs(p[0]-X)<2*r+2))row++;put.push([X,row]);const Y=H-B-r-6-row*(2*r+3),bad=v.off!==(v.share>=cut);
+o+=`<g tabindex="0" data-i="${q}" role="img" aria-label="${esc(v.game)}, ${pc(v.share)}, ${bad?'wrong':'right'}"><circle class="h" cx="${X}" cy="${Y}" r="${r+6}" fill="transparent"/><circle cx="${X}" cy="${Y}" r="${r}" fill="var(${v.off?'--bomb':'--game'})"/>${bad?`<path d="M${X-4} ${Y-4}l8 8M${X+4} ${Y-4}l-8 8" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>`:''}</g>`});
+const move=`style="transform:translateX(${x(cut)}px)"`;
+o+=`<line x1="0" x2="0" y1="34" y2="${H-B}" stroke="var(--ink)" stroke-width="3" ${move}/><text class="b" x="${cut<.3?10:-10}" y="48" text-anchor="${cut<.3?'start':'end'}" ${move}>${cut<.3?'Called a review bomb':'Called a real complaint'}</text>`+(cut<.3?'':`<text class="b" x="10" y="${W<520?68:48}" ${move}>${W<520?'Bomb':'Called a bomb'}</text>`);
+s.innerHTML=o;$('right').textContent=`${D.waves.filter(v=>v.off===(v.share>=cut)).length} of 24 right`;
+s.querySelectorAll('g').forEach(g=>g.onpointerenter=g.onfocus=g.onclick=()=>{const v=D.waves[g.dataset.i];$('wave').textContent=`${v.game}, ${day(v.start,my)}. ${v.what}. Not about the game, said the reader: ${pc(v.share)}. Truth: ${v.off?'review bomb':'real complaint'}.`})}
+$('wave').textContent='Violet: review bombs. Pale: real complaints. A cross marks a wrong call. Point at a wave to see which one it is.';
+const setCut=(v,b)=>{cut=v;['half','new'].forEach(k=>$('cut-'+k).setAttribute('aria-pressed',k===b));strip()};
+$('cut-half').onclick=()=>setCut(.5,'half');$('cut-new').onclick=()=>setCut(D.cut,'new');
+
+const gone=[...D.gone].sort((a,b)=>a.share-b.share);
+$('gone').innerHTML=gone.map(g=>`<i style="height:${100*g.share}%"></i>`).join('');
+$('gone').onpointermove=$('gone').onclick=e=>{const b=$('gone').getBoundingClientRect(),g=gone[Math.max(0,Math.min(gone.length-1,Math.floor((e.clientX-b.left)/b.width*gone.length)))];$('period').textContent=`${g.game}, ${day(g.start)}: ${num(g.gone)} of ${num(g.n)} reviews removed`};
+$('kept').tBodies[0].innerHTML=D.kept.map(k=>`<tr><th scope="row">${esc(k.game)}, ${day(k.start,my)}</th><td>${num(k.gone)} of ${num(k.n)} removed</td></tr>`).join('');
+let last=0;const draw=()=>{sky();wave('a');wave('b');scope();time();strip()},ro=new ResizeObserver(()=>{if(innerWidth!==last){last=innerWidth;draw()}});
+draw();tell(D.cases.reduce((a,b)=>b.peak>a.peak?b:a));ro.observe(document.body);
+}</script></body></html>
