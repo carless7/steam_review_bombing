@@ -1,0 +1,37 @@
+{
+ "A. Valve periods and Steam events": {
+  "primary: clusters": {
+   "units": 35,
+   "in a window": 13,
+   "share": 0.37142857142857144,
+   "expected by chance": 5.0744947848503426,
+   "p": 0.0007684185560505268
+  },
+  "every period": {
+   "units": 48,
+   "in a window": 23,
+   "share": 0.4791666666666667,
+   "expected by chance": 6.956686565672259,
+   "p": 3.519134590873135e-08
+  },
+  "largest p leaving one game out": {
+   "game": "Dead by Daylight",
+   "units": 30,
+   "in a window": 10,
+   "share": 0.3333333333333333,
+   "expected by chance": 4.354994822278293,
+   "p": 0.007572750968799196
+  },
+  "claim allowed": true
+ },
+ "B. alerts with a known cause": {
+  "episodes": 174,
+  "with at least 20 random days": 174,
+  "explained": 105,
+  "share": 0.603448275862069,
+  "expected share on random days": 0.3169989843569229,
+  "difference": 0.28644929150514603,
+  "p": 7.273286534786346e-16,
+  "percentage allowed": true
+ }
+}
