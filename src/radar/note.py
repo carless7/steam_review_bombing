@@ -3,6 +3,7 @@
 python -m radar.note news    developer announcements of every game with an alert episode -> data/work/dev_news/
 python -m radar.note totals  review totals of Valve's periods, filter off and on -> note/removed.csv (counts only)
 python -m radar.note run     tests A and B (C and D once the totals exist) -> note/results.json
+python -m radar.note page    note/page.html + the saved results -> note/index.html
 """
 from __future__ import annotations
 
@@ -196,6 +197,31 @@ def fetch_news(appid: int) -> int:
     return len(out)
 
 
+def page_data(repo: Path = REPO) -> dict:
+    """What note/index.html shows, all of it from saved results: cases, one game's (noisy) days, removed shares."""
+    periods, _, eps, incidents = load(repo)
+    k = kinds(pd.read_csv(repo / "note" / "removed.csv"))
+    d = pd.read_csv(repo / "results" / "detection_per_incident.csv", parse_dates=["start_day"])
+    d["whole"] = [bool(whole_mark(r.appid, r.start_day, k)) for r in d.itertuples()]
+    d = d[(d.group == "causal") & ((d.source_type == "news") | d.whole)].merge(
+        incidents[["incident_id", "game", "cause"]], on="incident_id").sort_values("start_day")
+    cases = [{"game": r.game, "start": f"{r.start_day:%Y-%m-%d}", "mark": r.whole, "peak": int(r.peak_negative), "found": bool(r.detected),
+              "what": "Hidden by the off-topic filter" if r.source_type == "valve" else r.cause[:1].upper() + r.cause[1:],
+              "delay": int(r.delay_days) if r.detected else None} for r in d.itertuples()]
+    dp = pd.read_csv(repo / "release" / "dp_daily_counts.csv", parse_dates=["day"])
+    dp = dp[(dp.appid == 553850) & dp.day.between("2024-04-01", "2024-05-31")]
+    own = eps[eps.appid == 553850]
+    alert = {x for e in own.itertuples() for x in pd.date_range(e.start, e.end)}
+    n = k.positive_0 + k.negative_0
+    listed = incidents.assign(whole=[bool(whole_mark(r.appid, r.start_day, k)) for r in incidents.itertuples()])
+    listed = listed[(listed.source_type != "valve") | listed.whole]
+    touch = sum(bool(((listed.appid == e.appid) & (listed.start_day - DAY <= e.end) & (listed.end_day + DAY >= e.start)).any())
+                for e in eps.itertuples())
+    return {"alerts": [touch, len(eps)], "cases": cases, "hd": [[f"{r.day:%Y-%m-%d}", int(r.negative_dp), int(r.day in alert)] for r in dp.itertuples()],
+            "gone": [{"game": r.game, "start": f"{r.start_day:%Y-%m-%d}", "share": round(float(r.removed_share), 4), "n": int(m),
+                      "gone": int(m - r.positive_1 - r.negative_1)} for r, m in zip(k.itertuples(), n)]}
+
+
 def load(repo: Path = REPO):
     from radar import detect
     periods = pd.read_csv(repo / "labels" / "valve_periods.csv", parse_dates=["start_day", "end_day"])
@@ -214,10 +240,18 @@ def main(argv: list[str]) -> None:
             print({int(a): n for a, n in zip(ids, pool.map(fetch_news, ids))})
         return
     totals = REPO / "note" / "removed.csv"
+    if argv == ["page"]:
+        page = (REPO / "note" / "page.html").read_text(encoding="utf-8")
+        assert page.count("/*DATA*/null") == 1
+        data = json.dumps(page_data(), separators=(",", ":")).replace("<", "\\u003c")
+        (REPO / "note" / "index.html").write_text(page.replace("/*DATA*/null", data), encoding="utf-8", newline="\n")
+        return
     if argv == ["totals"]:
         from radar.crawl import Client
         q = periods
         removed_totals(Client(), q).to_csv(totals, index=False, lineterminator="\n")
+        removed_totals(Client(), incidents[incidents.source_type == "news"]).to_csv(
+            REPO / "note" / "removed_news.csv", index=False, lineterminator="\n")
         print(len(q), "periods ->", totals)
         return
     news = {int(f.stem): pd.DatetimeIndex(sorted({pd.Timestamp(i["date"], unit="s").normalize()

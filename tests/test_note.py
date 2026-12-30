@@ -84,6 +84,25 @@ class NoteTests(unittest.TestCase):
         self.assertEqual(r["type of the Valve-only whole-period bursts"],
                          {"bursts": 1, "off-topic, official rule": 0, "off-topic, corrected cut": 1})
 
+    def test_the_page_says_what_the_results_say(self):
+        import json, re
+        r = json.loads((note.REPO / "note" / "results.json").read_text(encoding="utf-8"))
+        html = (note.REPO / "note" / "index.html").read_text(encoding="utf-8")
+        text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", html.split("<script>")[0]))
+        d, b = r["D. two kinds of Valve period (seen after C)"], r["B. alerts with a known cause"]
+        data = note.page_data()
+        self.assertIn(json.dumps(data, separators=(",", ":")).replace("<", "\\u003c"), html)
+        mark = [c for c in data["cases"] if c["mark"]]
+        self.assertEqual({"found": sum(c["found"] for c in mark), "of": len(mark)}, d["detector, whole-period marks"])
+        self.assertEqual({"found": sum(c["found"] for c in data["cases"]), "of": len(data["cases"])}, d["detector, news and whole-period marks"])
+        self.assertTrue(all(c["found"] for c in data["cases"] if not c["mark"]))
+        for f in (d["detector, whole-period marks"], d["detector, news and whole-period marks"], d["detector, other Valve periods"]):
+            self.assertRegex(text, rf"{f['found']} of the {f['of']}|{f['found']} of {f['of']}")
+        self.assertIn(f"{b['share']:.0%}".replace("%", " %"), text)
+        self.assertIn(f"{b['expected share on random days']:.0%}".replace("%", " %"), text)
+        self.assertIn(f"In {d['other periods']} others", text)
+        self.assertIn(f"{data['alerts'][1]} in 30 games over the whole history, and {data['alerts'][0]} of them", text)
+
 
 if __name__ == "__main__":
     unittest.main()

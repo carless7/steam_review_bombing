@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Review radar</title>
+<meta name="claude:search" content="A one-page summary of a university class project that finds waves of negative Steam reviews from public daily counts. It has an interactive timeline of 35 cases, a chart of one review bomb day by day, a chart of how many reviews the off-topic filter removes, and three questions for the people who run the store.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&family=Sofia+Sans+Condensed:wght@800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#120d0b);--ink:light-dark(#141210,#f3efec);--soft:light-dark(#5d5752,#b3aaa3);--line:light-dark(#dfdad5,#38302b);--dot:light-dark(#2b2725,#e4ddd7);--pale:light-dark(#c4bdb6,#5a504a);--hot:light-dark(#e63a0c,#ff6a3d);--wash:light-dark(#f6f2ee,#1c1512)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+section,header,footer{padding:clamp(28px,4vw,60px) max(5vw,16px)}section>*,header>*,footer>*{max-width:1160px;margin-inline:auto}
+h1,h2{font-family:"Sofia Sans Condensed","Arial Narrow",sans-serif;font-weight:800;line-height:1.04;margin:0 auto .45em;text-wrap:balance}
+h1{font-size:clamp(38px,6vw,68px)}h2{font-size:clamp(28px,3.6vw,42px)}
+p{margin:0 0 1em}section>p,header>p,section>ul,section>ol{padding-right:max(0px,100% - 68ch)}
+header{padding-bottom:0}.wash{background:var(--wash)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+button{font:600 15px/1 inherit;font-family:inherit;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.key{margin-bottom:12px;display:flex;gap:18px;flex-wrap:wrap;font-size:15px;color:var(--soft)}.key svg{width:16px;height:16px;vertical-align:-3px;margin-right:5px}
+.plot{position:relative}.plot svg{display:block;width:100%;overflow:visible}svg text{font:14px "Instrument Sans",system-ui,sans-serif;fill:var(--soft)}svg text.b{fill:var(--ink);font-weight:600}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:14px;line-height:1.4;padding:9px 12px;border-radius:4px;width:max-content;max-width:260px;opacity:0;z-index:2}.tip.on{opacity:1}
+g[tabindex]{cursor:pointer;outline:none}g[tabindex]:focus-visible .m{stroke:var(--hot);stroke-width:3}
+.two{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:start}@media(max-width:820px){.two{grid-template-columns:minmax(0,1fr)}}
+table{width:100%;border-collapse:collapse;font-size:16px}th,td{text-align:left;padding:10px 14px 10px 0;border-top:1px solid var(--line);vertical-align:top}th{font-weight:600;border-top:0}
+.scroll{overflow-x:auto}details{margin-top:18px}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+ol{margin-block:0;padding-left:0;list-style:none;font-size:clamp(18px,2vw,21px)}ol li{padding:18px 0;border-top:1px solid var(--line)}ol b{display:block}
+ul{padding-left:1.1em;margin-block:0 1em}li{margin-bottom:.5em}
+footer{font-size:15px;color:var(--soft)}
+@media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-top:1px solid var(--line)}.stack td{border:0;padding:3px 0 3px 8em;text-indent:-8em}.stack td::before{content:attr(data-l);display:inline-block;width:8em;text-indent:0;color:var(--soft)}}
+</style></head><body>
+<header>
+<h1>We tried to spot review bombs using only daily review counts</h1>
+<p>It was a class project at the University of Lleida. Our detector sees how many positive and negative reviews a game gets each day, and compares every day with the 28 before it. It finds <b>14 of the 18</b> periods where Steam's off-topic filter hides the reviews, and, bad launches aside, all <b>17</b> review waves that we collected from the press and that the filter does not hide.</p>
+</header>
+<section style="padding-top:18px">
+<div class="bar" id="who" role="group" aria-label="Which cases to show"></div>
+<div class="key"><span><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="var(--dot)"/></svg>Found within a day of the start</span><span><svg viewBox="0 0 16 16"><path d="M3 3l10 10M13 3L3 13" stroke="var(--hot)" stroke-width="3.4" stroke-linecap="round"/></svg>Missed</span></div>
+<div class="plot"><svg id="time" height="400" role="img" aria-label="Timeline of the 35 cases by date and by negative reviews on the worst day"></svg><div class="tip"></div></div>
+<details><summary>See the 35 cases as a table</summary><div class="scroll"><table class="stack" id="cases"><thead><tr><th>Start</th><th>Game</th><th>What</th><th>Worst day</th><th>Result</th></tr></thead><tbody></tbody></table></div></details>
+</section>
+<section class="wash"><div class="two">
+<div><h2>One login rule, four days of alerts</h2><div class="plot"><svg id="hd" height="320" role="img" aria-label="Negative reviews of Helldivers 2 per day, April and May 2024"></svg><div class="tip"></div></div></div>
+<div class="in"><p>Helldivers 2 in spring 2024. Dark bars are days with an alert. The small one on 29 April follows a balance patch; the big one is the PlayStation account rule.</p>
+<p>A day raises an alert when three things happen together:</p>
+<ul><li>negative reviews jump far above the last 28 days (a robust z-score over 3.5, corrected by weekday)</li><li>the share of negative reviews is above its usual level</li><li>there are at least 20 negative reviews</li></ul>
+<p>It never looks at later days, and it stays quiet when at least half of the other games jump on the same day.</p></div>
+</div></section>
+<section>
+<h2>The filter does two very different things</h2>
+<p>We first counted any period with 100 or more removed reviews as a review bomb. That was our mistake. In 18 periods it removes most reviews, almost always every one. In 31 others, all in busy games, it removes 13 % at most, and usually 1 or 2 %.</p>
+<div class="plot"><svg id="gone" height="300" role="img" aria-label="Share of reviews removed by the filter in each of the 49 periods"></svg><div class="tip"></div></div>
+<p>Most of the second kind are not waves of bad reviews: our detector found only 4 of the 17 it could judge.</p>
+</section>
+<section class="wash">
+<h2>The four it misses</h2>
+<div class="scroll"><table class="stack"><thead><tr><th>Game</th><th>Start</th><th>Why</th></tr></thead><tbody>
+<tr><td>Cyberpunk 2077</td><td>27 Feb 2022</td><td>Late: the first alert is five days after the start.</td></tr>
+<tr><td>Dying Light</td><td>2 Jun 2021</td><td>Late: the first alert is two days after the start.</td></tr>
+<tr><td>Last Epoch</td><td>15 Mar 2022</td><td>Too small: 14 negative reviews on the worst day, under our minimum of 20.</td></tr>
+<tr><td>Warframe</td><td>29 Mar 2022</td><td>Too quiet: the jump is not far enough from a normal month.</td></tr>
+</tbody></table></div>
+</section>
+<section>
+<h2>What we would love to ask you</h2>
+<ol>
+<li><b>What are the few reviews the filter removes on busy days?</b>We see 1 or 2 % go in games such as Dead by Daylight and PUBG, both positive and negative, and we could not tell why.</li>
+<li><b>Are some waves left in on purpose?</b>The filter removes nothing from Helldivers 2 in May 2024, Overwatch 2 in August 2023 or Baldur's Gate 3 in December 2024. We had called them off-topic, and we wonder where you draw the line.</li>
+<li><b>Would a simple signal like this one be of any use to you?</b>We guess you see far more than daily counts, so we are curious about what we are missing.</li>
+</ol>
+</section>
+<section class="wash">
+<h2>What to keep in mind</h2>
+<ul>
+<li>The 31 of 35 is a figure we corrected after seeing the results. In the work we handed in, with both kinds of period mixed, it was 35 of 52.</li>
+<li>It raises many alerts: 215 in 30 games over the whole history, and 36 of them touch a case on this page or a bad launch from the press. Of the 174 outside our first list, 60 % start during a store sale or within two days of a developer announcement. On random days of the same games it is 32 %.</li>
+<li>Four bad launches from the press are not on the chart, because a new game has no past to compare with. A simpler rule found two of them.</li>
+<li>Votes are counted as they are today. People who changed their mind later are counted with their new vote.</li>
+<li>The Helldivers 2 chart uses counts with a little random noise, which we add to everything we publish to protect reviewers.</li>
+</ul>
+</section>
+<footer><p>Carles Sánchez, Matias Medina and Oriol Soldevila. Big Data Projects, University of Lleida, December 2026. Data from the public Steam reviews API, up to 11 December 2026. We used AI assistants for much of the code and for this page. This is a student project, not affiliated with or endorsed by Valve.</p></footer>
+<script>{
+const D=/*DATA*/null;
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'),num=n=>n.toLocaleString('en-US'),
+day=(s,o={day:'numeric',month:'short',year:'numeric'})=>new Date(s+'T12:00').toLocaleDateString('en-GB',o),t=s=>+new Date(s+'T12:00');
+const kinds=[['all','All 35 cases',()=>1],['mark',"Hidden by Steam's filter (18)",c=>c.mark],['news','Only in the press (17)',c=>!c.mark]];let pick='all';
+const res=c=>c.found?(c.delay<0?'Found the day before':c.delay?'Found the day after':'Found on the first day'):'Missed';
+function tips(svg,text){const tip=svg.parentNode.querySelector('.tip');svg.querySelectorAll('g[tabindex]').forEach(g=>{const on=()=>{tip.innerHTML=text(+g.dataset.i);tip.classList.add('on');const b=g.getBoundingClientRect(),p=svg.parentNode.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight;let y=b.top-p.top-h-8;if(y<0)y=b.bottom-p.top+8;tip.style.left=Math.max(0,Math.min(p.width-w,b.left-p.left+b.width/2-w/2))+'px';tip.style.top=y+'px'},off=()=>tip.classList.remove('on');g.onpointerenter=g.onfocus=g.onclick=on;g.onpointerleave=g.onblur=off})}
+function time(){const s=$('time'),W=s.clientWidth,H=400,L=52,R=14,T=18,B=34,a=t('2015-06-01'),z=t('2027-01-15'),x=d=>L+(t(d)-a)/(z-a)*(W-L-R),y=v=>T+(5-Math.log10(v))/4*(H-T-B),f=kinds.find(k=>k[0]===pick)[2];let o='';
+[10,100,1000,10000,100000].forEach(v=>o+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-8}" y="${y(v)+5}" text-anchor="end">${v<1e3?v:v/1e3+'K'}</text>`);
+for(let Y=2016;Y<2027;Y+=W<620?3:1)o+=`<text x="${x(Y+'-01-01')}" y="${H-8}" text-anchor="middle">${Y}</text>`;
+o+=`<line x1="${L}" x2="${W-R}" y1="${y(20)}" y2="${y(20)}" stroke="var(--soft)" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${L+6}" y="${y(20)-7}">${W<620?'Our minimum: 20':'Our minimum: 20 negative reviews in a day'}</text><text x="${L+6}" y="${T-4}">Negative reviews on the worst day</text>`;
+D.cases.forEach((c,i)=>{if(!f(c))return;const X=x(c.start),Y=y(c.peak);o+=`<g tabindex="0" data-i="${i}" role="button" aria-label="${esc(c.game+', '+day(c.start)+': '+res(c))}"><circle cx="${X}" cy="${Y}" r="16" fill="transparent"/>`+(c.found?`<circle class="m" cx="${X}" cy="${Y}" r="6.5" fill="var(--dot)" stroke="var(--bg)" stroke-width="2"/>`:`<path class="m" d="M${X-6} ${Y-6}l12 12M${X+6} ${Y-6}l-12 12" stroke="var(--hot)" stroke-width="4" stroke-linecap="round"/>`)+'</g>'});
+if(W>760)[['Helldivers 2','2024-05-03'],['Last Epoch','2022-03-15']].forEach(([g,d])=>{const c=D.cases.find(c=>c.game===g&&c.start===d);if(c&&f(c))o+=`<text class="b" x="${x(d)+13}" y="${y(c.peak)+5}">${g}</text>`});
+s.innerHTML=o;tips(s,i=>{const c=D.cases[i];return`<b>${esc(c.game)}</b>, ${day(c.start)}<br>${esc(c.what)}<br>${num(c.peak)} negative reviews on the worst day<br>${res(c)}`})}
+function hd(){const s=$('hd'),W=s.clientWidth,H=320,L=44,B=30,T=14,n=D.hd.length,m=50000,w=(W-L)/n,y=v=>T+(1-v/m)*(H-T-B);let o='';
+[0,25000,50000].forEach(v=>o+=`<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-8}" y="${y(v)+5}" text-anchor="end">${v/1e3+(v?'K':'')}</text>`);
+D.hd.forEach((d,i)=>{const X=L+i*w,Y=Math.min(y(d[1]),H-B-1.5);o+=`<g tabindex="0" data-i="${i}" aria-label="${day(d[0])}: ${num(d[1])}"><rect x="${X}" y="${T}" width="${w}" height="${H-T-B}" fill="transparent"/><path class="m" d="M${X+1} ${H-B}V${Y+Math.min(3,H-B-Y)}q0-3 3-3H${X+w-4<X+4?X+4:X+w-4}q3 0 3 3V${H-B}z" fill="var(${d[2]?'--dot':'--pale'})"/></g>`;if(/-(01|15)$/.test(d[0]))o+=`<text x="${X+w/2}" y="${H-8}" text-anchor="${i?'middle':'start'}">${day(d[0],{day:'numeric',month:'short'})}</text>`});
+const k=D.hd.findIndex(d=>d[0]==='2024-05-05');o+=`<text class="b" x="${L+(k+2.4)*w}" y="${y(D.hd[k][1])+12}">${num(D.hd[k][1])}</text><text x="${L+(k+2.4)*w}" y="${y(D.hd[k][1])+30}">on 5 May</text>`;
+s.innerHTML=o;tips(s,i=>`<b>${day(D.hd[i][0])}</b><br>${num(D.hd[i][1])} negative reviews<br>${D.hd[i][2]?'Alert':'No alert'}`)}
+function gone(){const s=$('gone'),W=s.clientWidth,H=300,L=12,R=12,B=54,x=v=>L+v*(W-L-R),r=W<620?5:7,pile={};let o=`<line x1="${L}" x2="${W-R}" y1="${H-B}" y2="${H-B}" stroke="var(--line)"/>`;
+[0,.25,.5,.75,1].forEach(v=>o+=`<text x="${x(v)}" y="${H-B+22}" text-anchor="${v?v===1?'end':'middle':'start'}">${v*100} %</text>`);o+=`<text x="${W/2}" y="${H-6}" text-anchor="middle">Share of the reviews removed, first week of each period</text>`;
+D.gone.forEach((g,i)=>{const c=Math.round(g.share*(W-L-R)/(2*r+2)),q=pile[c]=(pile[c]||0)+1,X=Math.min(W-R-r,L+r+c*(2*r+2));o+=`<g tabindex="0" data-i="${i}" aria-label="${esc(g.game+', '+day(g.start))}"><circle class="m" cx="${X}" cy="${H-B-r-3-(q-1)*(2*r+(W<620?1:0))}" r="${r}" fill="var(${g.share>=.5?'--dot':'--pale'})" stroke="var(--bg)" stroke-width="1.5"/></g>`});
+o+=`<text class="b" x="${x(.2)}" y="${H-B-60}">31 periods:</text><text x="${x(.2)}" y="${H-B-42}">a few reviews</text><text class="b" x="${x(.93)-r}" y="${H-B-60}" text-anchor="end">18 periods:</text><text x="${x(.93)-r}" y="${H-B-42}" text-anchor="end">most or all</text>`;
+s.innerHTML=o;tips(s,i=>{const g=D.gone[i];return`<b>${esc(g.game)}</b>, ${day(g.start)}<br>${num(g.gone)} of ${num(g.n)} reviews removed (${(100*g.share).toFixed(g.share<.1?1:0)} %)`})}
+$('who').innerHTML=kinds.map(k=>`<button id="who-${k[0]}" aria-pressed="${k[0]===pick}">${k[1]}</button>`).join('');
+$('who').onclick=e=>{const b=e.target.closest('button');if(!b)return;pick=b.id.slice(4);document.querySelectorAll('#who button').forEach(q=>q.setAttribute('aria-pressed',q===b));time()};
+const h=['Start','Game','What','Worst day','Result'];$('cases').tBodies[0].innerHTML=D.cases.map(c=>'<tr>'+[day(c.start),c.game,c.what,num(c.peak),res(c)].map((v,i)=>`<td data-l="${h[i]}">${esc(v)}</td>`).join('')+'</tr>').join('');
+document.querySelectorAll('.stack').forEach(b=>b.querySelectorAll('tbody tr').forEach(r=>[...r.cells].forEach((c,i)=>c.dataset.l||=b.tHead.rows[0].cells[i].textContent)));
+const all=()=>{time();hd();gone()};let last=0;new ResizeObserver(()=>{if(innerWidth!==last){last=innerWidth;all()}}).observe(document.body);all();
+}</script></body></html>
