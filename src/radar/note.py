@@ -1,0 +1,156 @@
+"""Two exploratory tests for the note to Valve (docs/plan.md, "After the delivery"). No review data, no hand labels.
+
+python -m radar.note news    developer announcements of every game with an alert episode -> data/work/dev_news/
+python -m radar.note run     both tests -> note/results.json
+"""
+from __future__ import annotations
+
+import json
+import sys
+import time
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+REPO = Path(__file__).resolve().parents[2]
+NEWS = REPO / "data" / "work" / "dev_news"
+DAY = pd.Timedelta(1, "D")
+
+
+def window_days(events: pd.DataFrame, margin: int = 1) -> pd.DatetimeIndex:
+    """Every day in [start - margin, end + margin] of some event."""
+    days = [pd.date_range(e.start_day - margin * DAY, e.end_day + margin * DAY) for e in events.itertuples()]
+    return pd.DatetimeIndex(np.unique(np.concatenate([d.values for d in days])))
+
+
+def upper_tail(p, k: int) -> float:
+    """P(X >= k) for X = sum of independent Bernoulli(p_i) (Poisson-binomial), exact."""
+    dist = np.array([1.0])
+    for q in p:
+        dist = np.convolve(dist, [1 - q, q])
+    return float(dist[k:].sum())
+
+
+def clusters(starts, gap: int = 3) -> list[pd.Timestamp]:
+    """First start of each cluster: a start within `gap` days of the previous one joins its cluster."""
+    out, last = [], None
+    for s in sorted(starts):
+        if last is None or (s - last).days > gap:
+            out.append(s)
+        last = s
+    return out
+
+
+def against_calendar(starts, events: pd.DataFrame) -> dict:
+    """How many starts fall in an event window, against any day of the same year inside the event list."""
+    cover = pd.date_range(events.start_day.min(), events.end_day.max())
+    inside = pd.Series(cover.isin(window_days(events)), index=cover)
+    rate = inside.groupby(inside.index.year).mean()
+    starts = [s for s in starts if cover[0] <= s <= cover[-1]]
+    p = np.array([rate[s.year] for s in starts])
+    hit = int(sum(bool(inside[s]) for s in starts))
+    return {"units": len(starts), "in a window": hit, "share": hit / len(starts), "expected by chance": float(p.sum()),
+            "p": upper_tail(p, hit)}
+
+
+def test_a(periods: pd.DataFrame, events: pd.DataFrame) -> dict:
+    drop = {g: against_calendar(clusters(d.start_day), events)
+            for g, d in ((g, periods[periods.game != g]) for g in sorted(periods.game.unique()))}
+    worst = max(drop, key=lambda g: drop[g]["p"])
+    primary = against_calendar(clusters(periods.start_day), events)
+    return {"primary: clusters": primary, "every period": against_calendar(periods.start_day, events),
+            "largest p leaving one game out": {"game": worst, **drop[worst]},
+            "claim allowed": bool(primary["p"] < .05 and drop[worst]["p"] < .05)}
+
+
+def explained(days: pd.DatetimeIndex, windows: pd.DatetimeIndex, news: pd.DatetimeIndex) -> np.ndarray:
+    """In an event window, or a developer announcement on that day or in the two days before."""
+    near = np.zeros(len(days), bool)
+    for lag in range(3):
+        near |= (days - lag * DAY).isin(news)
+    return days.isin(windows) | near
+
+
+def random_days(ep, busy: list[tuple], first: pd.Timestamp, last: pd.Timestamp, rng, n: int = 200) -> pd.DatetimeIndex:
+    """Up to n days within 180 days of the episode, 14 or more days from every busy interval, in [first, last]."""
+    days = pd.date_range(max(ep.start - 180 * DAY, first), min(ep.start + 180 * DAY, last))
+    ok = np.ones(len(days), bool)
+    for a, b in busy:
+        ok &= (days < a - 13 * DAY) | (days > b + 13 * DAY)
+    days = days[ok]
+    return days if len(days) <= n else days[np.sort(rng.choice(len(days), n, replace=False))]
+
+
+def test_b(episodes: pd.DataFrame, incidents: pd.DataFrame, events: pd.DataFrame, news: dict, last: pd.Timestamp,
+           seed: int = 42) -> tuple[dict, pd.DataFrame]:
+    """`episodes`: every alert episode with `outside` (not overlapping a listed incident); `news`: appid -> days."""
+    rng, windows, rows = np.random.default_rng(seed), window_days(events), []
+    for ep in episodes[episodes.outside].itertuples():
+        own = news[ep.appid]
+        busy = list(episodes[episodes.appid == ep.appid][["start", "end"]].itertuples(index=False, name=None)) + \
+            list(incidents[incidents.appid == ep.appid][["start_day", "end_day"]].itertuples(index=False, name=None))
+        days = random_days(ep, busy, own.min() if len(own) else last, last, rng)
+        one = pd.DatetimeIndex([ep.start])
+        rows.append({"episode_id": ep.episode_id, "explained": bool(explained(one, windows, own)[0]),
+                     "event": bool(one.isin(windows)[0]), "random days": len(days),
+                     "expected": float(explained(days, windows, own).mean()) if len(days) else np.nan})
+    per = pd.DataFrame(rows)
+    used = per[per["random days"] >= 20]
+    k, exp = int(used.explained.sum()), float(used.expected.sum())
+    p = upper_tail(used.expected, k)
+    return {"episodes": len(per), "with at least 20 random days": len(used), "explained": k, "share": k / len(used),
+            "expected share on random days": exp / len(used), "difference": (k - exp) / len(used), "p": p,
+            "percentage allowed": bool(k > exp and p < .05)}, per
+
+
+def fetch_news(appid: int) -> int:
+    """All developer announcements of a game: public news only, dates, titles and tags."""
+    out, end = {}, int(time.time())
+    for _ in range(20):
+        url = ("https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?feeds=steam_community_announcements"
+               f"&maxlength=1&count=1000&appid={appid}&enddate={end}")
+        items = json.load(urllib.request.urlopen(url, timeout=60))["appnews"]["newsitems"]
+        new = [i for i in items if i["gid"] not in out]
+        out |= {i["gid"]: {"date": i["date"], "title": i["title"], "tags": i.get("tags", [])} for i in new}
+        if not new:
+            break
+        end = min(i["date"] for i in items)
+        time.sleep(.5)
+    NEWS.mkdir(parents=True, exist_ok=True)
+    (NEWS / f"{appid}.json").write_text(json.dumps(list(out.values())), encoding="utf-8")
+    return len(out)
+
+
+def load(repo: Path = REPO):
+    from radar import detect
+    periods = pd.read_csv(repo / "labels" / "valve_periods.csv", parse_dates=["start_day", "end_day"])
+    events = pd.read_csv(repo / "labels" / "steam_events.csv", parse_dates=["start_day", "end_day"])
+    eps = pd.read_csv(repo / "labels" / "precision_check.csv", parse_dates=["start", "end"],
+                      usecols=["episode_id", "appid", "start", "end", "stratum"])      # dates only, not the labels
+    return periods, events, eps.assign(outside=eps.stratum != "incident"), \
+        detect.load_incidents(repo / "labels" / "incidents.csv")
+
+
+def main(argv: list[str]) -> None:
+    periods, events, eps, incidents = load()
+    if argv == ["news"]:
+        ids = sorted(eps.appid.unique())
+        with ThreadPoolExecutor(3) as pool:
+            print({int(a): n for a, n in zip(ids, pool.map(fetch_news, ids))})
+        return
+    news = {int(f.stem): pd.DatetimeIndex(sorted({pd.Timestamp(i["date"], unit="s").normalize()
+                                                  for i in json.loads(f.read_text(encoding="utf-8"))}))
+            for f in NEWS.glob("*.json")}
+    b, per = test_b(eps, incidents, events, news, pd.Timestamp("2026-12-11"))
+    out = {"A. Valve periods and Steam events": test_a(periods, events), "B. alerts with a known cause": b}
+    (REPO / "note").mkdir(exist_ok=True)
+    (REPO / "note" / "results.json").write_text(json.dumps(out, indent=1), encoding="utf-8", newline="\n")
+    per.to_csv(REPO / "note" / "known_cause.csv", index=False, lineterminator="\n")
+    print(json.dumps(out, indent=1))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

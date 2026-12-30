@@ -200,6 +200,6 @@ The delivered notebook, results and slides stay as they were. This section is ex
 
 **Test B. Does "this alert has a known cause" mean anything?**
 - Rule, by code: an episode is explained if its first day is in a window (as in A), or the developer published a Steam announcement in the two days before or on that day (public news API, developer feed only).
-- Units: the 174 alert episodes outside incidents. Comparison: the same rule on up to 200 random days of the same game, within 180 days of the episode, at least 14 days from every alert episode and every listed incident of that game (seed 42).
+- Units: the 174 alert episodes outside incidents. Comparison: the same rule on up to 200 random days of the same game, within 180 days of the episode, at least 14 days from every alert episode and every listed incident of that game (seed 42). Clarified before running: no random day is earlier than the game's first announcement (before its release nothing could explain a day), and an episode needs at least 20 random days to count.
 - Report: explained share of the episodes, expected share from the random days, the difference, and the exact upper tail with each episode's own expected probability.
 - Decision: if the difference is not positive with p < 0.05, no "known cause" percentage goes in the note. If it is, the note gives both shares, never the first one alone.
