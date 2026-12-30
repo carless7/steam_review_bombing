@@ -87,7 +87,7 @@ class NoteTests(unittest.TestCase):
     def test_the_page_says_what_the_results_say(self):
         import json, re
         r = json.loads((note.REPO / "note" / "results.json").read_text(encoding="utf-8"))
-        html = (note.REPO / "note" / "index.html").read_text(encoding="utf-8")
+        html = (note.REPO / "note" / "site" / "index.html").read_text(encoding="utf-8")
         text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", html.split("<script>")[0]))
         d, b = r["D. two kinds of Valve period (seen after C)"], r["B. alerts with a known cause"]
         data = note.page_data()
@@ -96,12 +96,61 @@ class NoteTests(unittest.TestCase):
         self.assertEqual({"found": sum(c["found"] for c in mark), "of": len(mark)}, d["detector, whole-period marks"])
         self.assertEqual({"found": sum(c["found"] for c in data["cases"]), "of": len(data["cases"])}, d["detector, news and whole-period marks"])
         self.assertTrue(all(c["found"] for c in data["cases"] if not c["mark"]))
-        for f in (d["detector, whole-period marks"], d["detector, news and whole-period marks"], d["detector, other Valve periods"]):
-            self.assertRegex(text, rf"{f['found']} of the {f['of']}|{f['found']} of {f['of']}")
-        self.assertIn(f"{b['share']:.0%}".replace("%", " %"), text)
-        self.assertIn(f"{b['expected share on random days']:.0%}".replace("%", " %"), text)
-        self.assertIn(f"In {d['other periods']} others", text)
-        self.assertIn(f"{data['alerts'][1]} in 30 games over the whole history, and {data['alerts'][0]} of them", text)
+        for f in (d["detector, whole-period marks"], d["detector, news and whole-period marks"]):
+            self.assertIn(f"{f['found']} of {f['of']}", text)
+        self.assertIn(f"In {d['whole-period marks']} periods it removes most or all reviews. In {d['other periods']} others", text)
+        self.assertIn(f"{d['largest share removed in them']:.0%}".replace("%", " %") + " at most", text)
+        self.assertIn(f"{data['alerts'][1]} alerts in 30 games over the whole history, and {data['alerts'][0]} of them", text)
+        o = d["detector, other Valve periods"]
+        self.assertIn(f"{o['found']} of the {o['of']} it could judge", text)
+        for x in (b["share"], b["expected share on random days"]):
+            self.assertIn(f"{x:.0%}".replace("%", " %"), text)
+        self.assertEqual([k["gone"] for k in data["kept"]], [0, 0, 0])
+        for k, v in data["replay"].items():                      # the page recomputes the alarm on the noisy counts: same days
+            self.assertEqual(self.alarms(v), v["alert"], k)
+        res = lambda f: json.loads((note.REPO / "results" / f).read_text(encoding="utf-8"))
+        c, wave, wide = res("onoff_agreement_corrected.json"), data["waves"], res("onoff_agreement.json")
+        self.assertEqual((len(wave), sum(w["off"] == (w["share"] >= .5) for w in wave), sum(w["off"] == (w["share"] >= data["cut"]) for w in wave)),
+                         (24, 16, 24))
+        self.assertEqual([round(24 * x) for x in c["agreement, news bursts 95% range (cut only)"]], [20, 24])
+        self.assertAlmostEqual(min(w["share"] for w in wave if w["off"]) - data["cut"], .005, places=3)
+        self.assertIn(f"about {c['cut']:.0%}".replace("%", " %"), text)
+        self.assertIn(f"right in {wide['agreement']:.0%} of {wide['bursts']} waves".replace("%", " %"), text)
+        psn = next(w for w in wave if w["game"] == "Helldivers 2" and w["off"])
+        self.assertIn(f"{psn['share']:.0%}".replace("%", " %") + "of the bad reviews in wave A", text)
+        t = d["type of the Valve-only whole-period bursts"]
+        self.assertIn(f"Of the {t['bursts']} periods that only the filter marks almost whole, the line at 17 % agrees in {t['off-topic, corrected cut']}", text)
+        self.assertIn(f"It read {data['read']:,} bad reviews", text)
+        table = lambda f: pd.read_csv(note.REPO / "results" / f)
+        m = table("labels_about_game_confusion.csv").set_index(["method", "hand label"]).loc[("decision model", "no")]
+        self.assertIn(f"Of {m.sum()} labelled reviews that were not about the game, it found {m['model no']}. The other {m['model yes']}", text)
+        q = table("rag_hit_at_k.csv").query("method == 'hybrid' and k == 5").iloc[0]
+        self.assertIn(f"in {q['hit@k'] * q.questions:.0f} of {q.questions} questions", text)
+        f = table("detection_sensitivity.csv").set_index("variant")["detected (causal)"]
+        five = table("detection_iforest_causal.csv")
+        self.assertIn(f"caught {f['Isolation Forest (reviewer features)']} of 52 periods, against {f['primary (robust z > 3.5)']}", text)
+        self.assertIn(37, five["detected (causal)"].tolist())
+        v = table("vote_comparison.csv").query("model == 'gradient boosting'").set_index("features").test_auc
+        self.assertEqual((round(v["legal + leaky"], 2), round(v["legal"], 2)), (.92, .80))
+        h = table("incident_profiles_by_type.csv").set_index("measure")
+        self.assertEqual([round(x) for x in h.loc["hours_during", ["off-topic (news)", "on-topic (news)"]]], [39, 257])
+        self.assertEqual(round(100 * h.loc["under_1h_during", "off-topic (news)"]), 4)
+        w = table("labels_topic_metrics_first_pass.csv").query("subset == 'all'").set_index("method").macro_f1
+        self.assertIn(f"the reader scores {w['decision model']:.2f} and the keywords {w['keywords']:.2f}", text)
+
+    def alarms(self, wave):
+        """The rule of the page's script (`judge`), on the days it shows."""
+        first, out = self.T(wave["from"]), []
+        for i in range(28, len(wave["days"])):
+            pos, neg = np.array(wave["days"][i - 28:i + 1]).T
+            dow = np.array([(first + (i - 28 + j) * note.DAY).dayofweek for j in range(29)])
+            y = np.log1p(neg)
+            week = {k: np.median(y[:28][dow[:28] == k]) - np.median(y[:28]) for k in range(7)}
+            r = y - [week[k] for k in dow]
+            mad = max(np.median(abs(r[:28] - np.median(r[:28]))), .1)
+            share = neg / (pos + neg)
+            out.append(int(.6745 * (r[28] - np.median(r[:28])) / mad > 3.5 and share[28] > np.median(share[:28]) and neg[28] >= 20))
+        return out
 
 
 if __name__ == "__main__":

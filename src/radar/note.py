@@ -3,7 +3,7 @@
 python -m radar.note news    developer announcements of every game with an alert episode -> data/work/dev_news/
 python -m radar.note totals  review totals of Valve's periods, filter off and on -> note/removed.csv (counts only)
 python -m radar.note run     tests A and B (C and D once the totals exist) -> note/results.json
-python -m radar.note page    note/page.html + the saved results -> note/index.html
+python -m radar.note page    note/page.html + the saved results -> note/site/index.html
 """
 from __future__ import annotations
 
@@ -20,6 +20,16 @@ import pandas as pd
 REPO = Path(__file__).resolve().parents[2]
 NEWS = REPO / "data" / "work" / "dev_news"
 DAY = pd.Timedelta(1, "D")
+# the waves that the page replays: key, game, first day shown, last day shown, start of the wave
+REPLAY = [("a", 553850, "2024-04-22", "2024-05-12", "2024-05-03"), ("b", 553850, "2024-07-30", "2024-08-14", "2024-08-06"),
+          ("c", 1091500, "2022-02-21", "2022-03-13", "2022-02-27")]
+KEPT = ["hd2_psn_2024", "ow2_launch_2023", "bg3_tga_2024"]
+# made-up reviews: text, translation, answer of the labelling guide (docs/plan.md, section 5), topic
+CARDS = [("Crashes to desktop every time I join a friend.", "", True, "performance"),
+         ("Best co-op in years. Thumbs down until they drop the extra account.", "", False, "account_drm"),
+         ("\u670d\u52a1\u5668\u53c8\u5d29\u4e86", "The servers are down again", True, "servers"),
+         ("Nothing wrong with the game. You just can't buy it in my country any more.", "", False, "publisher_external"),
+         ("They nerfed every fun weapon. Why bother?", "", True, "content_design")]
 
 
 def window_days(events: pd.DataFrame, margin: int = 1) -> pd.DatetimeIndex:
@@ -198,7 +208,7 @@ def fetch_news(appid: int) -> int:
 
 
 def page_data(repo: Path = REPO) -> dict:
-    """What note/index.html shows, all of it from saved results: cases, one game's (noisy) days, removed shares."""
+    """What note/site/index.html shows, all of it from saved results: waves to replay (noisy counts), what the reader said, removed shares."""
     periods, _, eps, incidents = load(repo)
     k = kinds(pd.read_csv(repo / "note" / "removed.csv"))
     d = pd.read_csv(repo / "results" / "detection_per_incident.csv", parse_dates=["start_day"])
@@ -208,16 +218,46 @@ def page_data(repo: Path = REPO) -> dict:
     cases = [{"game": r.game, "start": f"{r.start_day:%Y-%m-%d}", "mark": r.whole, "peak": int(r.peak_negative), "found": bool(r.detected),
               "what": "Hidden by the off-topic filter" if r.source_type == "valve" else r.cause[:1].upper() + r.cause[1:],
               "delay": int(r.delay_days) if r.detected else None} for r in d.itertuples()]
+    from radar.labels import keyword_topic
     dp = pd.read_csv(repo / "release" / "dp_daily_counts.csv", parse_dates=["day"])
-    dp = dp[(dp.appid == 553850) & dp.day.between("2024-04-01", "2024-05-31")]
-    own = eps[eps.appid == 553850]
-    alert = {x for e in own.itertuples() for x in pd.date_range(e.start, e.end)}
+
+    def series(appid, first, last):
+        w = dp[(dp.appid == appid) & dp.day.between(first, last)]
+        return [[max(0, int(r.n_dp - r.negative_dp)), int(r.negative_dp)] for r in w.itertuples()]
+    replay = {}
+    for key, appid, first, last, start in REPLAY:
+        own = eps[eps.appid == appid]
+        alert = {x for e in own.itertuples() for x in pd.date_range(e.start, e.end)}
+        shown = pd.date_range(first, last)
+        replay[key] = {"from": f"{shown[0] - 28 * DAY:%Y-%m-%d}", "start": start, "days": series(appid, shown[0] - 28 * DAY, last),
+                       "alert": [int(d in alert) for d in shown]}
+    topics = pd.read_csv(repo / "release" / "dp_topic_counts.csv", parse_dates=["day"])
+    seen = {}
+    for key, first, last in (("a", "2024-05-03", "2024-05-06"), ("b", "2024-08-06", "2024-08-08")):
+        t = topics[(topics.appid == 553850) & topics.day.between(first, last)].groupby("topic").count_dp.sum()
+        seen[key] = {k: round(float(v), 3) for k, v in (t / t.sum()).items()}
+    bursts = pd.read_csv(repo / "results" / "onoff_bursts.csv")
+    press = bursts[bursts.source.isin(["incident (news)", "incident (both)"])].merge(
+        incidents[["incident_id", "game", "cause"]], left_on="burst_id", right_on="incident_id").sort_values("share_off")
+    read = lambda f: json.loads((repo / "results" / f).read_text(encoding="utf-8"))
+    score = pd.read_csv(repo / "results" / "labels_topic_metrics.csv").set_index(["subset", "method"]).macro_f1.round(2)
+    news = pd.read_csv(repo / "note" / "removed_news.csv").set_index("game").loc[KEPT]
+    names = incidents.set_index("incident_id").game
+    kept = [{"game": names[r.Index], "start": r.start_day, "n": int(r.positive_0 + r.negative_0),
+             "gone": int(r.positive_0 + r.negative_0 - r.positive_1 - r.negative_1)} for r in news.itertuples()]
     n = k.positive_0 + k.negative_0
     listed = incidents.assign(whole=[bool(whole_mark(r.appid, r.start_day, k)) for r in incidents.itertuples()])
     listed = listed[(listed.source_type != "valve") | listed.whole]
     touch = sum(bool(((listed.appid == e.appid) & (listed.start_day - DAY <= e.end) & (listed.end_day + DAY >= e.start)).any())
                 for e in eps.itertuples())
-    return {"alerts": [touch, len(eps)], "cases": cases, "hd": [[f"{r.day:%Y-%m-%d}", int(r.negative_dp), int(r.day in alert)] for r in dp.itertuples()],
+    return {"alerts": [touch, len(eps)], "cases": cases, "kept": kept,
+            "sky": series(553850, "2024-02-08", "2024-08-31"), "replay": replay, "topics": seen,
+            "waves": [{"game": r.game, "start": r.start, "share": round(float(r.share_off), 3), "off": r.truth == "off_topic",
+                       "what": r.cause[:1].upper() + r.cause[1:]} for r in press.itertuples()],
+            "cut": round(read("onoff_agreement_corrected.json")["cut"], 4), "read": int(bursts.reviews.sum()),
+            "scores": {m: [float(score["all", m]), float(score["other languages", m])] for m in ("keywords", "chat LLM", "decision model")},
+            "cards": [{"text": t, "means": m, "game": g, "topic": k, "words": keyword_topic(t)} for t, m, g, k in CARDS],
+            
             "gone": [{"game": r.game, "start": f"{r.start_day:%Y-%m-%d}", "share": round(float(r.removed_share), 4), "n": int(m),
                       "gone": int(m - r.positive_1 - r.negative_1)} for r, m in zip(k.itertuples(), n)]}
 
@@ -244,7 +284,7 @@ def main(argv: list[str]) -> None:
         page = (REPO / "note" / "page.html").read_text(encoding="utf-8")
         assert page.count("/*DATA*/null") == 1
         data = json.dumps(page_data(), separators=(",", ":")).replace("<", "\\u003c")
-        (REPO / "note" / "index.html").write_text(page.replace("/*DATA*/null", data), encoding="utf-8", newline="\n")
+        (REPO / "note" / "site" / "index.html").write_text(page.replace("/*DATA*/null", data), encoding="utf-8", newline="\n")
         return
     if argv == ["totals"]:
         from radar.crawl import Client
