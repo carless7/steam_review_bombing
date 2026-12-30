@@ -1,7 +1,8 @@
-"""Two exploratory tests for the note to Valve (docs/plan.md, "After the delivery"). No review data, no hand labels.
+"""Three exploratory tests for the note to Valve (docs/plan.md, "After the delivery"). No review data, no hand labels.
 
 python -m radar.note news    developer announcements of every game with an alert episode -> data/work/dev_news/
-python -m radar.note run     both tests -> note/results.json
+python -m radar.note totals  review totals of Valve's periods, filter off and on -> note/removed.csv (counts only)
+python -m radar.note run     tests A and B (and C once the totals exist) -> note/results.json
 """
 from __future__ import annotations
 
@@ -106,6 +107,43 @@ def test_b(episodes: pd.DataFrame, incidents: pd.DataFrame, events: pd.DataFrame
             "percentage allowed": bool(k > exp and p < .05)}, per
 
 
+AUTUMN = "Autumn|Award"
+
+
+def removed_totals(client, periods: pd.DataFrame, days: int = 7) -> pd.DataFrame:
+    """Reviews and positives of each period's first `days` days, with Valve's filter off (0) and on (1).
+    The answers also carry one review: it is dropped here, unread."""
+    from radar.crawl import utc_ts, window_params
+    rows = []
+    for q in periods.itertuples():
+        end = min(q.end_day, q.start_day + (days - 1) * DAY)
+        row = {"appid": q.appid, "game": q.game, "start_day": q.start_day.date(), "last_day": end.date()}
+        for off in (0, 1):
+            t = client.get(window_params(q.appid, utc_ts(q.start_day), utc_ts(end + DAY) - 1, off, 1))["response"]["query_summary"]
+            row |= {f"positive_{off}": int(t["total_positive"]), f"negative_{off}": int(t["total_negative"])}
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def test_c(totals: pd.DataFrame, events: pd.DataFrame) -> dict:
+    """Share of positives among the removed reviews: clusters of periods starting in autumn windows against no window."""
+    from scipy.stats import mannwhitneyu
+    t = totals.assign(start_day=pd.to_datetime(totals.start_day)).sort_values("start_day")
+    first = clusters(t.start_day)
+    t["cluster"] = [max(c for c in first if c <= d) for d in t.start_day]
+    t["pos"], t["neg"] = t.positive_0 - t.positive_1, t.negative_0 - t.negative_1
+    c = t.groupby("cluster")[["pos", "neg"]].sum()
+    c = c[c.pos + c.neg > 0]
+    share = c.pos / (c.pos + c.neg)
+    autumn = share[share.index.isin(window_days(events[events.event.str.contains(AUTUMN)]))]
+    none = share[~share.index.isin(window_days(events))]
+    p = float(mannwhitneyu(autumn, none, alternative="two-sided").pvalue)
+    return {"autumn clusters": len(autumn), "median positive share, autumn": float(autumn.median()),
+            "range, autumn": [float(autumn.min()), float(autumn.max())], "clusters in no window": len(none),
+            "median positive share, no window": float(none.median()), "p": p,
+            "sentence allowed": bool(autumn.median() > .5 and p < .05)}
+
+
 def fetch_news(appid: int) -> int:
     """All developer announcements of a game: public news only, dates, titles and tags."""
     out, end = {}, int(time.time())
@@ -141,11 +179,20 @@ def main(argv: list[str]) -> None:
         with ThreadPoolExecutor(3) as pool:
             print({int(a): n for a, n in zip(ids, pool.map(fetch_news, ids))})
         return
+    totals = REPO / "note" / "removed.csv"
+    if argv == ["totals"]:
+        from radar.crawl import Client
+        q = periods[periods.start_day.between(events.start_day.min(), events.end_day.max())]
+        removed_totals(Client(), q).to_csv(totals, index=False, lineterminator="\n")
+        print(len(q), "periods ->", totals)
+        return
     news = {int(f.stem): pd.DatetimeIndex(sorted({pd.Timestamp(i["date"], unit="s").normalize()
                                                   for i in json.loads(f.read_text(encoding="utf-8"))}))
             for f in NEWS.glob("*.json")}
     b, per = test_b(eps, incidents, events, news, pd.Timestamp("2026-12-11"))
     out = {"A. Valve periods and Steam events": test_a(periods, events), "B. alerts with a known cause": b}
+    if totals.exists():
+        out["C. what the filter removes"] = test_c(pd.read_csv(totals), events)
     (REPO / "note").mkdir(exist_ok=True)
     (REPO / "note" / "results.json").write_text(json.dumps(out, indent=1), encoding="utf-8", newline="\n")
     per.to_csv(REPO / "note" / "known_cause.csv", index=False, lineterminator="\n")

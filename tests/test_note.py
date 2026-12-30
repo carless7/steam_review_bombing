@@ -43,6 +43,32 @@ class NoteTests(unittest.TestCase):
         self.assertFalse(((d > "2020-05-18") & (d < "2020-06-17")).any())
         self.assertIn(self.T("2020-05-18"), d); self.assertIn(self.T("2020-06-17"), d)
 
+    def test_totals_keep_counts_only_and_seven_days(self):
+        asked = []
+
+        class Fake:
+            def get(self, params):
+                asked.append(params)
+                k = 10 if params["filter_offtopic_activity"] == 0 else 4
+                return {"response": {"query_summary": {"total_positive": k, "total_negative": 1},
+                                     "reviews": [{"review": "secret", "author": {"steamid": "7"}}]}}
+        q = pd.DataFrame({"appid": [5], "game": ["G"], "start_day": [self.T("2020-01-10")], "end_day": [self.T("2020-03-01")]})
+        r = note.removed_totals(Fake(), q)
+        self.assertEqual(asked[0]["date_range_end"] - asked[0]["date_range_start"] + 1, 7 * 86400)
+        self.assertEqual([a["filter_offtopic_activity"] for a in asked], [0, 1])
+        self.assertEqual((r.positive_0[0] - r.positive_1[0], r.negative_0[0] - r.negative_1[0]), (6, 0))
+        self.assertNotIn("secret", r.to_csv())
+
+    def test_c_adds_up_the_periods_of_a_cluster(self):
+        ev = pd.DataFrame({"event": ["Autumn Sale", "Summer Sale"], "start_day": [self.T("2020-11-25"), self.T("2020-06-25")],
+                           "end_day": [self.T("2020-12-01"), self.T("2020-07-09")]})
+        t = pd.DataFrame({"start_day": ["2020-11-25", "2020-11-26", "2020-03-01", "2020-06-26"],
+                          "positive_0": [90, 10, 10, 99], "positive_1": [0] * 4, "negative_0": [10, 90, 90, 1], "negative_1": [0] * 4})
+        r = note.test_c(t, ev)
+        self.assertEqual((r["autumn clusters"], r["clusters in no window"]), (1, 1))       # summer belongs to neither
+        self.assertAlmostEqual(r["median positive share, autumn"], .5)
+        self.assertAlmostEqual(r["median positive share, no window"], .1)
+
 
 if __name__ == "__main__":
     unittest.main()
