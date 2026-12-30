@@ -60,14 +60,29 @@ class NoteTests(unittest.TestCase):
         self.assertNotIn("secret", r.to_csv())
 
     def test_c_adds_up_the_periods_of_a_cluster(self):
-        ev = pd.DataFrame({"event": ["Autumn Sale", "Summer Sale"], "start_day": [self.T("2020-11-25"), self.T("2020-06-25")],
-                           "end_day": [self.T("2020-12-01"), self.T("2020-07-09")]})
+        ev = pd.DataFrame({"event": ["Autumn Sale", "Summer Sale", "Lunar New Year Sale"],
+                           "start_day": [self.T("2020-11-25"), self.T("2020-06-25"), self.T("2020-01-23")],
+                           "end_day": [self.T("2020-12-01"), self.T("2020-07-09"), self.T("2020-01-27")]})
         t = pd.DataFrame({"start_day": ["2020-11-25", "2020-11-26", "2020-03-01", "2020-06-26"],
                           "positive_0": [90, 10, 10, 99], "positive_1": [0] * 4, "negative_0": [10, 90, 90, 1], "negative_1": [0] * 4})
         r = note.test_c(t, ev)
         self.assertEqual((r["autumn clusters"], r["clusters in no window"]), (1, 1))       # summer belongs to neither
         self.assertAlmostEqual(r["median positive share, autumn"], .5)
         self.assertAlmostEqual(r["median positive share, no window"], .1)
+
+    def test_d_separates_whole_marks_from_a_few_removed_reviews(self):
+        t = pd.DataFrame({"appid": [1, 2], "game": ["a", "b"], "start_day": ["2020-01-10", "2020-01-10"],
+                          "positive_0": [50, 900], "negative_0": [50, 100], "positive_1": [0, 890], "negative_1": [0, 90]})
+        inc = pd.DataFrame({"appid": [1, 2, 3], "start_day": ["2020-01-12", "2020-01-10", "2020-05-01"], "group": "causal",
+                            "source_type": ["valve", "valve", "news"], "detected": [True, False, True]})
+        b = pd.DataFrame({"appid": [1, 2], "start": ["2020-01-10"] * 2, "source": ["valve"] * 2, "share_off": [.3, .3]})
+        r = note.test_d(t, inc, b, .17)
+        self.assertEqual((r["whole-period marks"], r["other periods"]), (1, 1))
+        self.assertEqual(r["detector, whole-period marks"], {"found": 1, "of": 1})
+        self.assertEqual(r["detector, other Valve periods"], {"found": 0, "of": 1})
+        self.assertEqual(r["detector, news and whole-period marks"], {"found": 2, "of": 2})
+        self.assertEqual(r["type of the Valve-only whole-period bursts"],
+                         {"bursts": 1, "off-topic, official rule": 0, "off-topic, corrected cut": 1})
 
 
 if __name__ == "__main__":

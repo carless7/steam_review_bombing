@@ -33,5 +33,41 @@
   "difference": 0.28644929150514603,
   "p": 7.273286534786346e-16,
   "percentage allowed": true
+ },
+ "C. what the filter removes": {
+  "autumn clusters": 8,
+  "median positive share, autumn": 0.634425218890842,
+  "range, autumn": [
+   0.11702127659574468,
+   0.9337788578371811
+  ],
+  "clusters in no window": 22,
+  "median positive share, no window": 0.4750448247758761,
+  "p": 0.20154503944608895,
+  "sentence allowed": false
+ },
+ "D. two kinds of Valve period (seen after C)": {
+  "periods": 49,
+  "whole-period marks": 18,
+  "smallest share removed in them": 0.7644414849342434,
+  "other periods": 31,
+  "largest share removed in them": 0.1293867750277059,
+  "detector, whole-period marks": {
+   "found": 14,
+   "of": 18
+  },
+  "detector, other Valve periods": {
+   "found": 4,
+   "of": 17
+  },
+  "detector, news and whole-period marks": {
+   "found": 31,
+   "of": 35
+  },
+  "type of the Valve-only whole-period bursts": {
+   "bursts": 15,
+   "off-topic, official rule": 0,
+   "off-topic, corrected cut": 12
+  }
  }
 }

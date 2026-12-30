@@ -211,3 +211,9 @@ The delivered notebook, results and slides stay as they were. This section is ex
 - Measure: share of positive reviews among the removed ones. Groups: periods that start in an autumn sale or awards window, and periods that start in no window.
 - Unit: the cluster of A (removed reviews of its periods added up). Two-sided Mann-Whitney test.
 - Decision: the note says "in autumn the filter mostly removes positive reviews" only if the median of the autumn clusters is above 50 % and p < 0.05. Otherwise it gives the two medians without that sentence.
+
+**Result of C, and what it changes (30 Dec, all of it seen after the data).** The sentence on positive reviews is not allowed (63 % against 48 %, p = 0.20). The totals show something more important: our "Valve periods" are two different things. In 18 of the 49 the filter removes at least 76 % of the reviews of the first days (all of them in 17): Valve marked the period. In the other 31 it removes at most 13 %, usually 1 or 2 %: some reviews of a busy day, which our screen (10 removed a day, 100 in all) also counted as a period. All 15 periods that start in autumn windows are of the second kind.
+
+So the claim of test A is **withdrawn, although its test passed**: the excess in autumn is in the 31, where a sale brings enough reviews for a small removed share to reach 10 a day. None of the 18 whole-period marks starts in an autumn window. We do not know what removes the small share.
+
+Test D (`radar.note.test_d`) reports the detector with both kinds apart. The cut at one half was chosen after seeing the shares, but nothing lies between 13 % and 76 %. It is a correction of our ground truth found after the results: the delivered recall (35 of 52) stays the official one, and the note says so when it gives the other.

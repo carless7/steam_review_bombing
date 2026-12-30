@@ -1,8 +1,8 @@
-"""Three exploratory tests for the note to Valve (docs/plan.md, "After the delivery"). No review data, no hand labels.
+"""Exploratory tests for the note to Valve (docs/plan.md, "After the delivery"). No review data, no hand labels.
 
 python -m radar.note news    developer announcements of every game with an alert episode -> data/work/dev_news/
 python -m radar.note totals  review totals of Valve's periods, filter off and on -> note/removed.csv (counts only)
-python -m radar.note run     tests A and B (and C once the totals exist) -> note/results.json
+python -m radar.note run     tests A and B (C and D once the totals exist) -> note/results.json
 """
 from __future__ import annotations
 
@@ -129,6 +129,7 @@ def test_c(totals: pd.DataFrame, events: pd.DataFrame) -> dict:
     """Share of positives among the removed reviews: clusters of periods starting in autumn windows against no window."""
     from scipy.stats import mannwhitneyu
     t = totals.assign(start_day=pd.to_datetime(totals.start_day)).sort_values("start_day")
+    t = t[t.start_day.between(events.start_day.min(), events.end_day.max())]
     first = clusters(t.start_day)
     t["cluster"] = [max(c for c in first if c <= d) for d in t.start_day]
     t["pos"], t["neg"] = t.positive_0 - t.positive_1, t.negative_0 - t.negative_1
@@ -142,6 +143,39 @@ def test_c(totals: pd.DataFrame, events: pd.DataFrame) -> dict:
             "range, autumn": [float(autumn.min()), float(autumn.max())], "clusters in no window": len(none),
             "median positive share, no window": float(none.median()), "p": p,
             "sentence allowed": bool(autumn.median() > .5 and p < .05)}
+
+
+def kinds(totals: pd.DataFrame) -> pd.DataFrame:
+    """`whole` = the filter removes at least half of the reviews of the period's first days: Valve marked the period.
+    Below that it only removes some reviews of busy days, which our screen (10 a day) also counted as a period."""
+    n = totals.positive_0 + totals.negative_0
+    gone = 1 - (totals.positive_1 + totals.negative_1) / n
+    return totals.assign(start_day=pd.to_datetime(totals.start_day), removed_share=gone, whole=gone >= .5)
+
+
+def whole_mark(appid: int, start: pd.Timestamp, k: pd.DataFrame):
+    m = k[(k.appid == appid) & ((k.start_day - start).abs() <= 7 * DAY)]
+    return bool(m.whole.iloc[0]) if len(m) else None
+
+
+def test_d(totals: pd.DataFrame, per_incident: pd.DataFrame, bursts: pd.DataFrame, cut: float) -> dict:
+    """Found after C: the detector and the burst readings, with Valve's whole-period marks and the rest apart."""
+    k = kinds(totals)
+    c = per_incident[per_incident.group == "causal"].copy()
+    c["whole"] = [whole_mark(r.appid, pd.Timestamp(r.start_day), k) for r in c.itertuples()]
+    valve = c[c.source_type != "news"]
+    count = lambda x: {"found": int(x.detected.sum()), "of": len(x)}                       # noqa: E731
+    b = bursts[bursts.source.isin(["incident (valve)", "valve"])].copy()
+    b["whole"] = [whole_mark(r.appid, pd.Timestamp(r.start), k) for r in b.itertuples()]
+    b = b[b.whole.eq(True)]
+    small, big = k[~k.whole].removed_share, k[k.whole].removed_share
+    return {"periods": len(k), "whole-period marks": len(big), "smallest share removed in them": float(big.min()),
+            "other periods": len(small), "largest share removed in them": float(small.max()),
+            "detector, whole-period marks": count(valve[valve.whole.eq(True)]),
+            "detector, other Valve periods": count(valve[valve.whole.eq(False)]),
+            "detector, news and whole-period marks": count(c[~((c.source_type == "valve") & c.whole.eq(False))]),
+            "type of the Valve-only whole-period bursts": {"bursts": len(b), "off-topic, official rule": int((b.share_off >= .5).sum()),
+                                                           "off-topic, corrected cut": int((b.share_off >= cut).sum())}}
 
 
 def fetch_news(appid: int) -> int:
@@ -182,7 +216,7 @@ def main(argv: list[str]) -> None:
     totals = REPO / "note" / "removed.csv"
     if argv == ["totals"]:
         from radar.crawl import Client
-        q = periods[periods.start_day.between(events.start_day.min(), events.end_day.max())]
+        q = periods
         removed_totals(Client(), q).to_csv(totals, index=False, lineterminator="\n")
         print(len(q), "periods ->", totals)
         return
@@ -192,7 +226,11 @@ def main(argv: list[str]) -> None:
     b, per = test_b(eps, incidents, events, news, pd.Timestamp("2026-12-11"))
     out = {"A. Valve periods and Steam events": test_a(periods, events), "B. alerts with a known cause": b}
     if totals.exists():
-        out["C. what the filter removes"] = test_c(pd.read_csv(totals), events)
+        from radar.labels import corrected_cut
+        t, read = pd.read_csv(totals), lambda f: pd.read_csv(REPO / "results" / f)
+        out["C. what the filter removes"] = test_c(t, events)
+        out["D. two kinds of Valve period (seen after C)"] = test_d(
+            t, read("detection_per_incident.csv"), read("onoff_bursts.csv"), corrected_cut(read("labels_about_game_confusion.csv"))[0])
     (REPO / "note").mkdir(exist_ok=True)
     (REPO / "note" / "results.json").write_text(json.dumps(out, indent=1), encoding="utf-8", newline="\n")
     per.to_csv(REPO / "note" / "known_cause.csv", index=False, lineterminator="\n")
