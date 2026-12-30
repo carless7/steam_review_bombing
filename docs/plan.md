@@ -203,3 +203,11 @@ The delivered notebook, results and slides stay as they were. This section is ex
 - Units: the 174 alert episodes outside incidents. Comparison: the same rule on up to 200 random days of the same game, within 180 days of the episode, at least 14 days from every alert episode and every listed incident of that game (seed 42). Clarified before running: no random day is earlier than the game's first announcement (before its release nothing could explain a day), and an episode needs at least 20 random days to count.
 - Report: explained share of the episodes, expected share from the random days, the difference, and the exact upper tail with each episode's own expected probability.
 - Decision: if the difference is not positive with p < 0.05, no "known cause" percentage goes in the note. If it is, the note gives both shares, never the first one alone.
+
+**Seen after running A (descriptive, not planned).** The excess is in the autumn sale and awards windows (8 of 35 clusters, 1.1 expected); the other windows hold 5 against 4.1 expected (p = 0.40). The note may only speak of the autumn.
+
+**Test C. What does the filter remove in those periods?** Written after A and before asking the API.
+- For each period inside the event list, the review totals of its first 7 days (or of the whole period if shorter), with Valve's filter off and on. Only the totals are kept; the reviews in the answers are discarded unread.
+- Measure: share of positive reviews among the removed ones. Groups: periods that start in an autumn sale or awards window, and periods that start in no window.
+- Unit: the cluster of A (removed reviews of its periods added up). Two-sided Mann-Whitney test.
+- Decision: the note says "in autumn the filter mostly removes positive reviews" only if the median of the autumn clusters is above 50 % and p < 0.05. Otherwise it gives the two medians without that sentence.
